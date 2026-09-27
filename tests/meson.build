@@ -24,8 +24,10 @@ sources += files(
     # vfs
     'src/vfs/error.cxx',
     'src/vfs/execute.cxx',
-    'src/vfs/task-manager.cxx',
     'src/vfs/trash.cxx',
+
+    'src/vfs/task/manager.cxx',
+    'src/vfs/task/progress.cxx',
 
     'src/vfs/utils/utils.cxx',
     'src/vfs/utils/file-ops.cxx',

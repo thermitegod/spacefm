@@ -30,7 +30,7 @@
 #include "gui/task.hxx"
 
 #include "vfs/bookmarks.hxx"
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 #include "vfs/volume/manager.hxx"
 
 namespace gui

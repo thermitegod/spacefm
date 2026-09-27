@@ -24,7 +24,7 @@
 #include "gui/browser.hxx"
 #include "gui/layout.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 #include "logger.hxx"
 #include "reflection/enum.hxx"

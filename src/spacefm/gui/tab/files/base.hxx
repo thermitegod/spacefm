@@ -28,7 +28,7 @@
 
 #include "vfs/dir.hxx"
 #include "vfs/file.hxx"
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 namespace gui
 {

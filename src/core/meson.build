@@ -97,9 +97,14 @@ vfs_sources = files(
     'vfs/mime-action.cxx',
     'vfs/mime-type.cxx',
     'vfs/terminals.cxx',
-    'vfs/task-manager.cxx',
     'vfs/trash-can.cxx',
     'vfs/user-dirs.cxx',
+
+    'vfs/task/manager.cxx',
+    'vfs/task/progress.cxx',
+    'vfs/task/run.cxx',
+    'vfs/task/transfer.cxx',
+    'vfs/task/walk.cxx',
 
     'vfs/volume/device.cxx',
     'vfs/volume/device-mount.cxx',

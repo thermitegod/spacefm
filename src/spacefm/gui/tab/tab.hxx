@@ -40,7 +40,7 @@
 #include "gui/dialog/properties.hxx"
 
 #include "vfs/dir.hxx"
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 namespace gui
 {

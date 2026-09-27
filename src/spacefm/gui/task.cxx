@@ -22,7 +22,7 @@
 
 #include "gui/dialog/overwrite.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 #include "logger.hxx"
 

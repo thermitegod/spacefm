@@ -20,11 +20,11 @@
 #include <fstream>
 #include <mutex>
 
-#include <doctest/doctest.h>
-
 #include <ztd/ztd.hxx>
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
+
+#include <doctest/doctest.h>
 
 #include "utils.hxx"
 
@@ -122,7 +122,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         /////////////////////////////////////////////////////
 
@@ -224,7 +224,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         /////////////////////////////////////////////////////
 
@@ -313,7 +313,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         /////////////////////////////////////////////////////
 
@@ -427,7 +427,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         /////////////////////////////////////////////////////
 
@@ -534,7 +534,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         SUBCASE("copy file")
         {
@@ -695,7 +695,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         SUBCASE("move file")
         {
@@ -860,7 +860,7 @@ TEST_SUITE("vfs::task_manager")
                                              { sync.notify_error(error); });
         manager->signal_task_collision().connect(
             [](const std::shared_ptr<vfs::task_collision>& c)
-            { c->resolved(c->task_id, vfs::collision_resolve::skip, {}); });
+            { c->resolved(vfs::collision_resolve::skip, {}); });
 
         SUBCASE("rename file")
         {

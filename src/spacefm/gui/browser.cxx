@@ -30,7 +30,7 @@
 
 #include "gui/browser.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 #include "vfs/user-dirs.hxx"
 #include "vfs/volume/manager.hxx"
 

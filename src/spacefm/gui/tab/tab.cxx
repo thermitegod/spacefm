@@ -50,7 +50,7 @@
 
 #include "vfs/app-desktop.hxx"
 #include "vfs/execute.hxx"
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 #include "vfs/utils/permissions.hxx"
 #include "vfs/utils/utils.hxx"

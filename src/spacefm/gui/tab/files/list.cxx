@@ -28,7 +28,7 @@
 
 #include "gui/tab/files/list.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 #include "logger.hxx"
 
@@ -840,8 +840,7 @@ gui::list::on_drag_data_received(const Glib::ValueBase& value, double x, double 
         return false;
     }
 
-    // TODO smart, move if on same fs, copy otherwise
-    task_manager_->add(vfs::move_task{
+    task_manager_->add(vfs::smart_task{
         .sources = std::move(paths),
         .destination = dir_->path(),
     });

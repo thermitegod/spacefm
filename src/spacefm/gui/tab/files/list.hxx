@@ -24,7 +24,7 @@
 
 #include "gui/tab/files/base.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 namespace gui
 {

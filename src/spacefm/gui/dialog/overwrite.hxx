@@ -24,7 +24,7 @@
 
 #include "gui/dialog/widgets/text-entry.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 namespace gui::dialog
 {

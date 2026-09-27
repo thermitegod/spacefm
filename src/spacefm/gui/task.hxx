@@ -20,7 +20,7 @@
 #include <gtkmm.h>
 #include <sigc++/sigc++.h>
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 namespace gui
 {

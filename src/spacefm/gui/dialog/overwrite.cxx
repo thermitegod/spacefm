@@ -165,7 +165,7 @@ gui::dialog::overwrite::on_button_rename_clicked() noexcept
     const std::string filename = name_entry_->get_text();
     const std::filesystem::path new_path = destination_.parent_path() / filename;
 
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::rename, new_path);
+    collision_->resolved(vfs::collision_resolve::rename, new_path);
 
     close();
 }
@@ -191,14 +191,14 @@ gui::dialog::overwrite::on_button_rename_all_clicked() noexcept
 void
 gui::dialog::overwrite::on_button_overwrite_clicked() noexcept
 {
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::overwrite, destination_);
+    collision_->resolved(vfs::collision_resolve::overwrite, destination_);
     close();
 }
 
 void
 gui::dialog::overwrite::on_button_overwrite_all_clicked() noexcept
 {
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::overwrite_all, destination_);
+    collision_->resolved(vfs::collision_resolve::overwrite_all, destination_);
     close();
 }
 
@@ -214,21 +214,21 @@ gui::dialog::overwrite::on_button_pause_clicked() noexcept
 void
 gui::dialog::overwrite::on_button_skip_clicked() noexcept
 {
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::skip, {});
+    collision_->resolved(vfs::collision_resolve::skip, {});
     close();
 }
 
 void
 gui::dialog::overwrite::on_button_skip_all_clicked() noexcept
 {
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::skip_all, {});
+    collision_->resolved(vfs::collision_resolve::skip_all, {});
     close();
 }
 
 void
 gui::dialog::overwrite::on_button_cancel_clicked() noexcept
 {
-    collision_->resolved(collision_->task_id, vfs::collision_resolve::cancel, {});
+    collision_->resolved(vfs::collision_resolve::cancel, {});
     close();
 }
 

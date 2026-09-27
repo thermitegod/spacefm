@@ -32,7 +32,7 @@
 
 #include "gui/tab/files/base.hxx"
 
-#include "vfs/task-manager.hxx"
+#include "vfs/task/manager.hxx"
 
 #include "logger.hxx"
 #include "natsort/natsort.hxx"
