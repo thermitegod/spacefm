@@ -90,13 +90,13 @@ enum class icon_size : std::int32_t
     x_small = 32,
     small = 36,
     normal = 48,
-    large = 64,
-    x_large = 72,
-    xx_large = 96,
-    xxx_large = 128,
-    huge = 256,
-    x_huge = 512,
-    xx_huge = 1024,
+    big = 64,
+    x_big = 72,
+    xx_big = 96,
+    xxx_big = 128,
+    large = 256,
+    x_large = 512,
+    xx_large = 1024,
 };
 
 struct sorting final

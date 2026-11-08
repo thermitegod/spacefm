@@ -428,13 +428,13 @@ gui::dialog::preferences::init_defaults_tab() noexcept
             {config::icon_size::x_small, "X Small Icons"},
             {config::icon_size::small, "Small Icons"},
             {config::icon_size::normal, "Normal Icons"},
+            {config::icon_size::big, "Big Icons"},
+            {config::icon_size::x_big, "X Big Icons"},
+            {config::icon_size::xx_big, "XX Big Icons"},
+            {config::icon_size::xxx_big, "XXX Big Icons"},
             {config::icon_size::large, "Large Icons"},
             {config::icon_size::x_large, "X Large Icons"},
             {config::icon_size::xx_large, "XX Large Icons"},
-            {config::icon_size::xxx_large, "XXX Large Icons"},
-            {config::icon_size::huge, "Huge Icons"},
-            {config::icon_size::x_huge, "X Huge Icons"},
-            {config::icon_size::xx_huge, "XX Huge Icons"},
         }};
         page->add_dropdown("Icon Size", data, settings_->defaults.grid.icon_size);
     }

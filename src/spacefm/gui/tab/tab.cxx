@@ -1413,13 +1413,13 @@ gui::tab::create_context_menu_model() noexcept
             add_menu_item("X Small Icons", config::icon_size::x_small);
             add_menu_item("Small Icons", config::icon_size::small);
             add_menu_item("Normal Icons", config::icon_size::normal);
+            add_menu_item("Big Icons", config::icon_size::big);
+            add_menu_item("X Big Icons", config::icon_size::x_big);
+            add_menu_item("XX Big Icons", config::icon_size::xx_big);
+            add_menu_item("XXX Big Icons", config::icon_size::xxx_big);
             add_menu_item("Large Icons", config::icon_size::large);
             add_menu_item("X Large Icons", config::icon_size::x_large);
             add_menu_item("XX Large Icons", config::icon_size::xx_large);
-            add_menu_item("XXX Large Icons", config::icon_size::xxx_large);
-            add_menu_item("Huge Icons", config::icon_size::huge);
-            add_menu_item("X Huge Icons", config::icon_size::x_huge);
-            add_menu_item("XX Huge Icons", config::icon_size::xx_huge);
 
             smenu->append_section(smenu_sort);
         }
