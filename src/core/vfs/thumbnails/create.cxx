@@ -76,14 +76,6 @@ create_fail(const std::shared_ptr<vfs::file>& file, const std::filesystem::path&
     logger::error_if(ec, "Failed to create thumbnail fail file: {}", glz::format_error(ec, buffer));
 }
 
-enum class thumbnail_size : std::int32_t
-{
-    normal = 128,
-    large = 256,
-    x_large = 512,
-    xx_large = 1024,
-};
-
 [[nodiscard]] static bool
 is_metadata_valid(Glib::RefPtr<Gly::Image> image, const std::shared_ptr<vfs::file>& file) noexcept
 {
