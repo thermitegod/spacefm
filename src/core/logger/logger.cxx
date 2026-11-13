@@ -82,12 +82,12 @@ logger::initialize(const std::flat_map<std::string, std::string>& options,
         const auto logger =
             std::make_shared<spdlog::logger>(domain_name.data(), sinks.cbegin(), sinks.cend());
 
-        const auto domain_enum = reflection::enum_cast<logger::domain>(domain_name).value();
+        const auto domain_enum = reflection::enum_from_name<logger::domain>(domain_name).value();
 
         if (options.contains(domain_name.data()))
         {
             const auto level = options.at(domain_name.data());
-            logger->set_level(reflection::enum_cast<spdlog::level::level_enum>(level).value());
+            logger->set_level(reflection::enum_from_name<spdlog::level::level_enum>(level).value());
         }
         else
         { // use default loglevel
@@ -105,7 +105,13 @@ void
 logger::detail::logger(const logger::detail::loglevel level, const domain d,
                        std::string_view msg) noexcept
 {
-    auto l = spdlog::get(reflection::enum_name(d).data());
+    const auto domain_name = reflection::enum_name(d);
+    if (!domain_name)
+    {
+        return;
+    }
+
+    auto l = spdlog::get(domain_name->data());
     if (!l)
     {
         return;

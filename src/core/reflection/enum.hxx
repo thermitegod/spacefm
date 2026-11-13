@@ -13,93 +13,144 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#pragma once
+
 #include <array>
 #include <concepts>
 #include <meta>
+#include <optional>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
-#include <cstdint>
+#include <cstddef>
 
 // https://www.murathepeyiler.com/what-the-heck-is-reflection/
 
 namespace reflection
 {
 template<typename T>
-    requires std::is_enum_v<T>
-consteval auto
-enumerators() noexcept
+concept enumeration =
+    std::is_enum_v<T> && std::same_as<T, std::remove_cv_t<T>> && std::meta::is_enumerable_type(^^T);
+
+namespace detail
 {
-    return std::define_static_array(std::meta::enumerators_of(^^T));
-}
+template<enumeration E>
+inline constexpr auto enumerators = std::define_static_array(std::meta::enumerators_of(^^E));
+} // namespace detail
 
-template<typename T>
-    requires std::is_enum_v<T>
-consteval std::size_t
-enum_count() noexcept
+template<enumeration E> inline constexpr std::size_t enum_count_v = detail::enumerators<E>.size();
+
+template<enumeration E>
+inline constexpr auto enum_values_v = []
 {
-    return enumerators<T>().size();
-}
-
-template<typename T>
-    requires std::is_enum_v<T>
-constexpr std::string_view
-enum_name(T val)
-{
-    template for (constexpr auto e : enumerators<T>())
-    {
-        if (val == [:e:])
-        {
-            return std::meta::identifier_of(e);
-        }
-    }
-    return "<unknown>";
-}
-
-template<typename T>
-    requires std::is_enum_v<T>
-consteval auto
-enum_names()
-{
-    constexpr auto count = enum_count<T>();
-    std::array<std::string_view, count> result{};
-
-    std::size_t i = 0;
-    template for (constexpr auto e : enumerators<T>())
-    {
-        result[i++] = std::meta::identifier_of(e);
-    }
-
-    return result;
-}
-
-template<typename T>
-    requires std::is_enum_v<T>
-consteval auto
-enum_values()
-{
-    constexpr auto count = enum_count<T>();
-    std::array<T, count> result{};
-
-    std::size_t i = 0;
-    template for (constexpr auto e : enumerators<T>())
+    std::array<E, enum_count_v<E>> result{};
+    [[maybe_unused]] std::size_t i = 0;
+    template for (constexpr auto e : detail::enumerators<E>)
     {
         result[i++] = [:e:];
     }
-
     return result;
+}();
+
+template<enumeration E>
+inline constexpr auto enum_names_v = []
+{
+    std::array<std::string_view, enum_count_v<E>> result{};
+    [[maybe_unused]] std::size_t i = 0;
+    template for (constexpr auto e : detail::enumerators<E>)
+    {
+        constexpr std::string_view id = std::meta::identifier_of(e);
+        result[i++] = std::string_view{std::define_static_string(id), id.size()};
+    }
+    return result;
+}();
+
+template<enumeration E>
+[[nodiscard]] constexpr std::size_t
+enum_count() noexcept
+{
+    return enum_count_v<E>;
 }
 
-template<typename T>
-    requires std::is_enum_v<T>
-constexpr std::optional<T>
-enum_cast(std::string_view name) noexcept
+template<enumeration E>
+[[nodiscard]] constexpr const auto&
+enum_names() noexcept
 {
-    template for (constexpr auto e : enumerators<T>())
+    return enum_names_v<E>;
+}
+
+template<enumeration E>
+[[nodiscard]] constexpr const auto&
+enum_values() noexcept
+{
+    return enum_values_v<E>;
+}
+
+template<enumeration E>
+[[nodiscard]] constexpr std::optional<std::size_t>
+enum_index(E val) noexcept
+{
+    constexpr auto& values = enum_values_v<E>;
+    for (std::size_t i = 0; i < values.size(); ++i)
     {
-        if (name == std::meta::identifier_of(e))
+        if (values[i] == val)
         {
-            return [:e:];
+            return i;
+        }
+    }
+    return std::nullopt;
+}
+
+template<enumeration E>
+[[nodiscard]] constexpr bool
+enum_contains(E val) noexcept
+{
+    return enum_index(val).has_value();
+}
+
+template<enumeration E>
+[[nodiscard]] constexpr std::optional<std::string_view>
+enum_name(E val) noexcept
+{
+    if (auto i = enum_index(val))
+    {
+        return enum_names_v<E>[*i];
+    }
+    return std::nullopt;
+}
+
+template<enumeration E>
+[[nodiscard]] constexpr std::optional<E>
+enum_from_name(std::string_view name) noexcept
+{
+    constexpr auto& names = enum_names_v<E>;
+    for (std::size_t i = 0; i < names.size(); ++i)
+    {
+        if (names[i] == name)
+        {
+            return enum_values_v<E>[i];
+        }
+    }
+    return std::nullopt;
+}
+
+template<enumeration E, std::integral I>
+[[nodiscard]] constexpr std::optional<E>
+enum_from_underlying(I raw) noexcept
+    requires(std::integral<I> && !std::same_as<I, bool> && !std::same_as<I, char>)
+{
+    using U = std::underlying_type_t<E>;
+    if (!std::in_range<U>(raw))
+    {
+        return std::nullopt;
+    }
+    const auto u = static_cast<U>(raw);
+    for (const E v : enum_values_v<E>)
+    {
+        if (std::to_underlying(v) == u)
+        {
+            return v;
         }
     }
     return std::nullopt;

@@ -117,7 +117,7 @@ gui::layout::create_browser(config::panel_id panel_id) noexcept
             {
                 auto alert = Gtk::AlertDialog::create("New Tab in Panel Failed");
                 alert->set_detail(
-                    std::format("Panel '{}' is not open", reflection::enum_name(panel)));
+                    std::format("Panel '{}' is not open", *reflection::enum_name(panel)));
                 alert->set_modal(true);
                 alert->show(parent_);
                 return;
@@ -132,7 +132,7 @@ gui::layout::create_browser(config::panel_id panel_id) noexcept
             {
                 auto alert = Gtk::AlertDialog::create("Paste in Panel Failed");
                 alert->set_detail(
-                    std::format("Panel '{}' is not open", reflection::enum_name(panel)));
+                    std::format("Panel '{}' is not open", *reflection::enum_name(panel)));
                 alert->set_modal(true);
                 alert->show(parent_);
                 return;
