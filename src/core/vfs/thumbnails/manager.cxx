@@ -16,10 +16,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <array>
-#include <filesystem>
+#include <chrono>
 #include <mutex>
 #include <stop_token>
+
+#include <cstdint>
 
 #include <glibmm.h>
 
@@ -32,6 +35,27 @@
 #include "vfs/thumbnails/thumbnailer.hxx"
 
 #include "logger.hxx"
+
+// #define STEP_RETRY
+
+namespace
+{
+constexpr std::array retry_delays{
+#if defined(STEP_RETRY)
+    std::chrono::seconds{5},
+    std::chrono::seconds{10},
+    std::chrono::seconds{20},
+    std::chrono::seconds{40},
+    std::chrono::seconds{60},
+#else
+    std::chrono::seconds{5},
+    std::chrono::seconds{5},
+    std::chrono::seconds{5},
+    std::chrono::seconds{5},
+    std::chrono::seconds{5},
+#endif
+};
+} // namespace
 
 vfs::thumbnail::manager::manager() noexcept
 {
@@ -79,9 +103,29 @@ vfs::thumbnail::manager::manager() noexcept
 void
 vfs::thumbnail::manager::request(const request_data& request) noexcept
 {
+    static const auto cache_root = vfs::thumbnail::cache_parent();
+    if (std::ranges::starts_with(request.file->path(), cache_root))
+    {
+        // TODO use cache images directly
+        return;
+    }
+
+    if (request.file->is_thumbnail_loaded(request.size))
+    {
+        return;
+    }
+
+    const auto it = thumbnailers_.find(request.file->mime_type()->type());
+    if (it == thumbnailers_.cend())
+    {
+        // logger::debug<logger::vfs>("No registered thumbnailer for MIME type");
+        return;
+    }
+
     {
         std::scoped_lock lock(mutex_);
-        queue_.push(request);
+        pending_.emplace(std::chrono::steady_clock::now(),
+                         pending_item{request.file, it->second, request.size, 0});
     }
     cv_.notify_one();
 }
@@ -98,53 +142,106 @@ vfs::thumbnail::manager::run(std::stop_token stoken) noexcept
 void
 vfs::thumbnail::manager::run_once(std::stop_token stoken) noexcept
 {
-    request_data request;
+    auto work = wait_for_work(stoken);
+    if (!work)
     {
-        std::unique_lock lock(mutex_);
-        cv_.wait(lock, stoken, [this] { return !queue_.empty(); });
-
-        if (stoken.stop_requested()) // && queue_.empty())
-        {
-            return;
-        }
-
-        if (!queue_.empty())
-        {
-            request = queue_.front();
-            queue_.pop();
-        }
+        return;
     }
 
-    if (!request.file->is_thumbnail_loaded(request.size))
+    if (work->file->is_thumbnail_loaded(work->size))
     {
-        const auto mime_type = request.file->mime_type()->type().data();
-        if (!thumbnailers_.contains(mime_type))
-        {
-            // logger::debug<logger::vfs>("No registered thumbnailer for MIME type: {}", mime_type);
-            return;
-        }
-        auto thumbnailer = thumbnailers_[mime_type];
-
-        auto result = vfs::thumbnail::create(thumbnailer, request.file, request.size);
-        if (!result)
-        {
-            if (result.error() == vfs::thumbnail::create_error::mtime)
-            {
-                return;
-            }
-            return;
-        }
-        request.file->set_thumbnail(request.size, *result);
-
-        // Slow down for debugging.
-        // logger::debug<logger::vfs>("thumbnail loaded: {}", request.file->name());
-        // std::this_thread::sleep_for(std::chrono::seconds(1));
+        return;
     }
 
-    if (!stoken.stop_requested())
+    auto result = vfs::thumbnail::create(work->thumbnailer, work->file, work->size);
+    if (!result)
     {
-        // since thumbnail generation can take an indeterminate amount of time there
-        // needs to be another abort check before calling the callback.
-        signal_thumbnail_created().emit(request.file);
+        if (result.error() == vfs::thumbnail::create_error::mtime)
+        {
+            schedule_retry(*work);
+        }
+        return;
     }
+
+    // Slow down for debugging.
+    // logger::debug<logger::vfs>("thumbnail loaded: {}", work->file->name());
+    // std::this_thread::sleep_for(std::chrono::seconds(1));
+
+    // since thumbnail generation can take an indeterminate amount of time there
+    // needs to be another abort check before calling the callback.
+    if (stoken.stop_requested())
+    {
+        return;
+    }
+
+    work->file->set_thumbnail(work->size, *result);
+    signal_thumbnail_created().emit(work->file);
+}
+
+std::optional<vfs::thumbnail::manager::work_item>
+vfs::thumbnail::manager::wait_for_work(std::stop_token stoken) noexcept
+{
+    std::unique_lock lock(mutex_);
+
+    const auto is_due = [this]
+    { return !pending_.empty() && pending_.begin()->first <= std::chrono::steady_clock::now(); };
+
+    while (!stoken.stop_requested())
+    {
+        if (pending_.empty())
+        {
+            cv_.wait(lock, stoken, [this] { return !pending_.empty(); });
+            continue;
+        }
+
+        if (!is_due())
+        {
+            const auto due = pending_.begin()->first;
+            cv_.wait_until(lock, stoken, due, is_due);
+            continue;
+        }
+
+        auto node = pending_.extract(pending_.begin());
+        auto& pending = node.mapped();
+
+        if (auto file = pending.file.lock())
+        {
+            return work_item{std::move(file),
+                             std::move(pending.thumbnailer),
+                             pending.size,
+                             pending.retry_count};
+        }
+        // expired weak_ptr
+    }
+
+    return std::nullopt;
+}
+
+void
+vfs::thumbnail::manager::schedule_retry(const work_item& work) noexcept
+{
+    if (work.retry_count >= retry_delays.size())
+    {
+        logger::debug<logger::vfs>("too many thumbnail retries for {}", work.file->path());
+        return;
+    }
+
+    std::scoped_lock lock(mutex_);
+
+    const auto now = std::chrono::steady_clock::now();
+
+    const auto same_request = [&](const auto& item)
+    {
+        const auto& pending = item.second;
+        return pending.size == work.size && !pending.file.owner_before(work.file) &&
+               !work.file.owner_before(pending.file);
+    };
+
+    if (std::ranges::any_of(pending_.upper_bound(now), pending_.end(), same_request))
+    {
+        return;
+    }
+
+    pending_.emplace(now + retry_delays[work.retry_count],
+                     pending_item{work.file, work.thumbnailer, work.size, work.retry_count + 1});
 }

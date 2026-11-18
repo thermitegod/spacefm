@@ -17,13 +17,13 @@
 
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
+#include <map>
 #include <memory>
 #include <mutex>
-#include <queue>
+#include <optional>
 #include <stop_token>
-#include <string>
-#include <unordered_map>
 
 #include <cstdint>
 
@@ -55,12 +55,31 @@ class manager final
     void run_once(std::stop_token stoken) noexcept;
 
   private:
-    std::queue<request_data> queue_;
+    struct pending_item final
+    {
+        std::weak_ptr<vfs::file> file;
+        std::shared_ptr<vfs::thumbnail::thumbnailer> thumbnailer;
+        vfs::thumbnail::thumbnail_size size;
+        std::size_t retry_count;
+    };
 
+    struct work_item final
+    {
+        std::shared_ptr<vfs::file> file;
+        std::shared_ptr<vfs::thumbnail::thumbnailer> thumbnailer;
+        vfs::thumbnail::thumbnail_size size;
+        std::size_t retry_count;
+    };
+
+    [[nodiscard]] std::optional<work_item> wait_for_work(std::stop_token stoken) noexcept;
+    void schedule_retry(const work_item& work) noexcept;
+
+    std::multimap<std::chrono::steady_clock::time_point, pending_item> pending_;
     std::mutex mutex_;
     std::condition_variable_any cv_;
 
-    std::unordered_map<std::string, std::shared_ptr<vfs::thumbnail::thumbnailer>> thumbnailers_;
+    std::unordered_map<std::string_view, std::shared_ptr<vfs::thumbnail::thumbnailer>>
+        thumbnailers_;
 
   public:
     [[nodiscard]] auto&
@@ -69,7 +88,6 @@ class manager final
         return signal_thumbnail_created_;
     }
 
-    // Signals
     sigc::signal<void(const std::shared_ptr<vfs::file>&)> signal_thumbnail_created_;
 };
 } // namespace vfs::thumbnail
