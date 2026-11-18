@@ -80,6 +80,22 @@ create_fail(const std::shared_ptr<vfs::file>& file, const std::filesystem::path&
 }
 
 [[nodiscard]] static bool
+is_fail_file_current(const std::shared_ptr<vfs::file>& file,
+                     const std::filesystem::path& path) noexcept
+{
+    fail fail_data;
+    std::string buffer;
+    const auto ec = glz::read_file_json(fail_data, path.c_str(), buffer);
+    if (ec)
+    {
+        return false;
+    }
+
+    return fail_data.mtime == std::chrono::system_clock::to_time_t(file->mtime()) &&
+           fail_data.size == file->size() && fail_data.mimetype == file->mime_type()->type();
+}
+
+[[nodiscard]] static bool
 is_metadata_valid(Glib::RefPtr<Gly::Image> image, const std::shared_ptr<vfs::file>& file) noexcept
 {
     if (!image || !file)
@@ -230,8 +246,13 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
     const auto fail_file = vfs::thumbnail::cache_fail() / uri_hash += ".json";
     if (std::filesystem::exists(fail_file))
     {
-        logger::trace<logger::vfs>("failed to create thumbnail in the past: {}", file->path());
-        return std::unexpected(vfs::thumbnail::create_error::previous);
+        if (is_fail_file_current(file, fail_file))
+        {
+            logger::trace<logger::vfs>("failed to create thumbnail in the past: {}", file->path());
+            return std::unexpected(vfs::thumbnail::create_error::previous);
+        }
+
+        std::filesystem::remove(fail_file);
     }
 
     // logger::debug<logger::vfs>("path={}, uri={}, size={}", file->path(), file->uri(), std::to_underlying(size));
