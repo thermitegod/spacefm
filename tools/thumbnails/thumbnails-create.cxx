@@ -31,6 +31,8 @@
 #include "vfs/file.hxx"
 #include "vfs/user-dirs.hxx"
 
+#include "vfs/thumbnails/create.hxx"
+#include "vfs/thumbnails/thumbnailer.hxx"
 #include "vfs/thumbnails/utils.hxx"
 
 #include "logger.hxx"
@@ -128,19 +130,52 @@ main(int argc, char** argv)
         }
     }
 
-    std::ranges::for_each(files,
-                          [&](auto& file)
-                          {
-                              const auto mime_type = file->mime_type()->type().data();
-                              if (!thumbnailers.contains(mime_type))
-                              {
-                                  // logger::debug<logger::vfs>("No registered thumbnailer for MIME type: {}", mime_type);
-                                  return;
-                              }
-                              auto thumbnailer = thumbnailers[mime_type];
+    std::size_t created{0};
+    std::size_t failed{0};
+    std::size_t too_recent{0};
+    std::size_t unsupported{0};
 
-                              file->load_thumbnail(thumbnailer, thumbnail_size);
-                          });
+    std::ranges::for_each(
+        files,
+        [&](const auto& file)
+        {
+            const auto it = thumbnailers.find(std::string{file->mime_type()->type()});
+            if (it == thumbnailers.cend())
+            {
+                unsupported += 1;
+                return;
+            }
 
-    return EXIT_SUCCESS;
+            const auto result = vfs::thumbnail::create(it->second, file, thumbnail_size);
+            if (!result)
+            {
+                if (result.error() == vfs::thumbnail::create_error::mtime)
+                {
+                    too_recent += 1;
+                    std::println("failed (mtime too recent): {}", file->path());
+                    return;
+                }
+
+                failed += 1;
+                std::println("failed (error {}): {}",
+                             std::to_underlying(result.error()),
+                             file->path());
+                return;
+            }
+
+            file->set_thumbnail(thumbnail_size, *result);
+            created += 1;
+            std::println("created {}x{}: {}",
+                         (*result)->get_width(),
+                         (*result)->get_height(),
+                         file->path());
+        });
+
+    std::println("created={} failed={} too_recent={} unsupported={}",
+                 created,
+                 failed,
+                 too_recent,
+                 unsupported);
+
+    return failed == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

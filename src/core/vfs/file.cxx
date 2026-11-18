@@ -38,8 +38,6 @@
 #include "vfs/mime-type.hxx"
 #include "vfs/user-dirs.hxx"
 
-#include "vfs/thumbnails/create.hxx"
-#include "vfs/thumbnails/thumbnailer.hxx"
 #include "vfs/thumbnails/utils.hxx"
 #include "vfs/utils/icon.hxx"
 #include "vfs/utils/permissions.hxx"
@@ -519,27 +517,10 @@ vfs::file::thumbnail(const std::int32_t size) const noexcept
 }
 
 void
-vfs::file::load_thumbnail(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer,
-                          const vfs::thumbnail::thumbnail_size size, bool force_reload) noexcept
+vfs::file::set_thumbnail(const vfs::thumbnail::thumbnail_size size,
+                         const Glib::RefPtr<Gdk::Texture>& texture) noexcept
 {
-    static const auto thumbnail_cache_root = vfs::thumbnail::cache_parent();
-    if (std::ranges::starts_with(path_, thumbnail_cache_root))
-    {
-        // TODO use cache images directly
-        logger::debug<logger::vfs>("Not generating thumbnails in cache path: {}", path_);
-        return;
-    }
-
-    if (thumbnail_.is_loaded(size) && !force_reload)
-    {
-        return;
-    }
-
-    auto thumbnail = thumbnail::create(thumbnailer, shared_from_this(), size);
-    if (thumbnail)
-    {
-        thumbnail_.set(size, thumbnail);
-    }
+    thumbnail_.set(size, texture);
 }
 
 bool

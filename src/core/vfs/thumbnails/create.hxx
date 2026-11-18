@@ -15,7 +15,10 @@
 
 #pragma once
 
+#include <expected>
 #include <memory>
+
+#include <cstdint>
 
 #include <gdkmm.h>
 #include <glibmm.h>
@@ -30,7 +33,14 @@
 
 namespace vfs::thumbnail
 {
-Glib::RefPtr<Gdk::Texture> create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer,
-                                  const std::shared_ptr<vfs::file>& file,
-                                  const thumbnail_size size) noexcept;
+enum class create_error : std::uint8_t
+{
+    previous,
+    mtime,
+    failed,
+};
+
+[[nodiscard]] std::expected<Glib::RefPtr<Gdk::Texture>, create_error>
+create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer,
+       const std::shared_ptr<vfs::file>& file, const thumbnail_size size) noexcept;
 } // namespace vfs::thumbnail

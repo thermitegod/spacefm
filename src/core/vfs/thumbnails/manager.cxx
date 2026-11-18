@@ -27,7 +27,9 @@
 
 #include "vfs/user-dirs.hxx"
 
+#include "vfs/thumbnails/create.hxx"
 #include "vfs/thumbnails/manager.hxx"
+#include "vfs/thumbnails/thumbnailer.hxx"
 
 #include "logger.hxx"
 
@@ -123,7 +125,17 @@ vfs::thumbnail::manager::run_once(std::stop_token stoken) noexcept
         }
         auto thumbnailer = thumbnailers_[mime_type];
 
-        request.file->load_thumbnail(thumbnailer, request.size);
+        auto result = vfs::thumbnail::create(thumbnailer, request.file, request.size);
+        if (!result)
+        {
+            if (result.error() == vfs::thumbnail::create_error::mtime)
+            {
+                return;
+            }
+            return;
+        }
+        request.file->set_thumbnail(request.size, *result);
+
         // Slow down for debugging.
         // logger::debug<logger::vfs>("thumbnail loaded: {}", request.file->name());
         // std::this_thread::sleep_for(std::chrono::seconds(1));

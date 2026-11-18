@@ -28,14 +28,11 @@
 
 #include "vfs/mime-type.hxx"
 
-#include "vfs/thumbnails/thumbnailer.hxx"
 #include "vfs/thumbnails/utils.hxx"
-
-// https://en.cppreference.com/w/cpp/memory/enable_shared_from_this
 
 namespace vfs
 {
-class file : public std::enable_shared_from_this<file>
+class file
 {
   private:
     explicit file(const std::filesystem::path& path, ztd::statx stat) noexcept;
@@ -82,10 +79,8 @@ class file : public std::enable_shared_from_this<file>
 
     [[nodiscard]] Glib::RefPtr<Gtk::IconPaintable> icon(const std::int32_t size) const noexcept;
     [[nodiscard]] Glib::RefPtr<Gdk::Paintable> thumbnail(const std::int32_t size) const noexcept;
-    void load_thumbnail(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer,
-                        const vfs::thumbnail::thumbnail_size size,
-                        bool force_reload = false) noexcept;
-    // void unload_thumbnail(const std::int32_t size) noexcept;
+    void set_thumbnail(const vfs::thumbnail::thumbnail_size size,
+                       const Glib::RefPtr<Gdk::Texture>& texture) noexcept;
     [[nodiscard]] bool is_thumbnail_loaded(const std::int32_t size) const noexcept;
     [[nodiscard]] bool
     is_thumbnail_loaded(const vfs::thumbnail::thumbnail_size size) const noexcept;

@@ -14,11 +14,14 @@
  */
 
 #include <chrono>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <memory>
 #include <string>
 #include <utility>
+
+#include <cstdint>
 
 #include <gdkmm.h>
 #include <glibmm.h>
@@ -215,7 +218,7 @@ thumbnailer_exec(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer
     return result;
 }
 
-Glib::RefPtr<Gdk::Texture>
+std::expected<Glib::RefPtr<Gdk::Texture>, vfs::thumbnail::create_error>
 vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumbnailer,
                        const std::shared_ptr<vfs::file>& file,
                        const vfs::thumbnail::thumbnail_size size) noexcept
@@ -228,7 +231,7 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
     if (std::filesystem::exists(fail_file))
     {
         logger::trace<logger::vfs>("failed to create thumbnail in the past: {}", file->path());
-        return nullptr;
+        return std::unexpected(vfs::thumbnail::create_error::previous);
     }
 
     // logger::debug<logger::vfs>("path={}, uri={}, size={}", file->path(), file->uri(), std::to_underlying(size));
@@ -238,7 +241,7 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
     // the retry queue.
     if (vfs::thumbnail::is_mtime_too_recent(file->mtime()))
     {
-        return nullptr;
+        return std::unexpected(vfs::thumbnail::create_error::mtime);
     }
 
     auto glycin_load_image = [](const std::filesystem::path& filepath) -> Glib::RefPtr<Gly::Image>
@@ -309,7 +312,7 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
         {
             logger::error<logger::vfs>("Failed to create thumbnail for '{}'", file->path());
             create_fail(file, fail_file);
-            return nullptr;
+            return std::unexpected(vfs::thumbnail::create_error::failed);
         }
 
         thumbnail = glycin_load_image(thumbnail_file);
@@ -317,9 +320,14 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
         {
             create_fail(file, fail_file);
             std::filesystem::remove(thumbnail_file);
-            return nullptr;
+            return std::unexpected(vfs::thumbnail::create_error::failed);
         }
     }
 
-    return glycin_get_texture(thumbnail);
+    auto texture = glycin_get_texture(thumbnail);
+    if (!texture)
+    {
+        return std::unexpected(vfs::thumbnail::create_error::failed);
+    }
+    return texture;
 }
