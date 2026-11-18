@@ -233,12 +233,10 @@ vfs::thumbnail::create(const std::shared_ptr<vfs::thumbnail::thumbnailer>& thumb
 
     // logger::debug<logger::vfs>("path={}, uri={}, size={}", file->path(), file->uri(), std::to_underlying(size));
 
-    // if the mtime of the file being thumbnailed is less than 5 sec ago,
-    // do not create a thumbnail. This means that newly created files
-    // will not have a thumbnail until a refresh
-    const auto mtime = file->mtime();
-    const auto now = std::chrono::system_clock::now();
-    if (now - mtime < std::chrono::seconds(5))
+    // if the mtime of the file being thumbnailed is too new,
+    // do not create a thumbnail. This file will be added to
+    // the retry queue.
+    if (vfs::thumbnail::is_mtime_too_recent(file->mtime()))
     {
         return nullptr;
     }

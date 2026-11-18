@@ -15,12 +15,15 @@
 
 #pragma once
 
+#include <chrono>
 #include <filesystem>
 
 #include <cstdint>
 
 namespace vfs::thumbnail
 {
+[[nodiscard]] bool is_mtime_too_recent(const std::chrono::system_clock::time_point mtime) noexcept;
+
 enum class thumbnail_size : std::int32_t
 {
     normal = 128,

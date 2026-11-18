@@ -13,6 +13,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <chrono>
 #include <filesystem>
 #include <utility>
 
@@ -21,6 +22,16 @@
 #include "vfs/user-dirs.hxx"
 
 #include "vfs/thumbnails/utils.hxx"
+
+bool
+vfs::thumbnail::is_mtime_too_recent(const std::chrono::system_clock::time_point mtime) noexcept
+{
+    static constexpr std::chrono::seconds settle_time{5};
+
+    const auto age = std::chrono::system_clock::now() - mtime;
+
+    return age >= std::chrono::seconds::zero() && age < settle_time;
+}
 
 vfs::thumbnail::thumbnail_size
 vfs::thumbnail::get_spec_size(const std::int32_t size) noexcept
