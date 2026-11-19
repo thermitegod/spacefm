@@ -18,7 +18,9 @@
 #pragma once
 
 #include <filesystem>
+#include <flat_map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <string_view>
 
@@ -141,10 +143,8 @@ class file
         void clear() noexcept;
 
       private:
-        Glib::RefPtr<Gdk::Texture> normal;
-        Glib::RefPtr<Gdk::Texture> large;
-        Glib::RefPtr<Gdk::Texture> x_large;
-        Glib::RefPtr<Gdk::Texture> xx_large;
+        mutable std::mutex mutex_;
+        mutable std::flat_map<vfs::thumbnail::thumbnail_size, Glib::RefPtr<Gdk::Texture>> entries_;
     };
     thumbnail_data thumbnail_;
 

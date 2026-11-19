@@ -539,94 +539,66 @@ void
 vfs::file::thumbnail_data::set(const thumbnail::thumbnail_size size,
                                const Glib::RefPtr<Gdk::Texture>& texture) noexcept
 {
-    switch (size)
+    std::scoped_lock lock(mutex_);
+
+    if (!texture)
     {
-        case thumbnail::thumbnail_size::normal:
-            normal = texture;
-            break;
-        case thumbnail::thumbnail_size::large:
-            large = texture;
-            break;
-        case thumbnail::thumbnail_size::x_large:
-            x_large = texture;
-            break;
-        case thumbnail::thumbnail_size::xx_large:
-            xx_large = texture;
-            break;
-        default:
-            std::unreachable();
+        entries_.erase(size);
+        return;
     }
+
+    entries_.insert_or_assign(size, texture);
 }
 
 Glib::RefPtr<Gdk::Paintable>
 vfs::file::thumbnail_data::get(const std::int32_t size) const noexcept
 {
-    Glib::RefPtr<Gdk::Texture> thumbnail;
-    switch (vfs::thumbnail::get_spec_size(size))
+    const auto spec_size = vfs::thumbnail::get_spec_size(size);
+
+    Glib::RefPtr<Gdk::Texture> texture;
     {
-        case thumbnail::thumbnail_size::normal:
-            thumbnail = normal;
-            break;
-        case thumbnail::thumbnail_size::large:
-            thumbnail = large;
-            break;
-        case thumbnail::thumbnail_size::x_large:
-            thumbnail = x_large;
-            break;
-        case thumbnail::thumbnail_size::xx_large:
-            thumbnail = xx_large;
-            break;
-        default:
-            std::unreachable();
+        std::scoped_lock lock(mutex_);
+
+        const auto it = entries_.find(spec_size);
+        if (it == entries_.cend())
+        {
+            return nullptr;
+        }
+        texture = it->second;
     }
 
-    if (!thumbnail)
+    const auto width = static_cast<std::float_t>(texture->get_width());
+    const auto height = static_cast<std::float_t>(texture->get_height());
+
+    const auto scale = std::min(
+        {1.0f, static_cast<std::float_t>(size) / width, static_cast<std::float_t>(size) / height});
+
+    if (scale >= 1.0f)
     {
-        return nullptr;
+        return texture;
     }
-
-    const auto src_width = static_cast<std::float_t>(thumbnail->get_width());
-    const auto src_height = static_cast<std::float_t>(thumbnail->get_height());
-
-    const auto scale = std::min(static_cast<std::float_t>(size) / src_width,
-                                static_cast<std::float_t>(size) / src_height);
-
-    const auto scaled_width = src_width * scale;
-    const auto scaled_height = src_height * scale;
-
-    const auto final_width = scaled_width;
-    const auto final_height = scaled_height;
 
     auto snapshot = Gtk::Snapshot::create();
     snapshot->scale(scale, scale);
-    snapshot->append_texture(thumbnail, Gdk::Graphene::Rect(0.0f, 0.0f, src_width, src_height));
+    snapshot->append_texture(texture, Gdk::Graphene::Rect(0.0f, 0.0f, width, height));
 
-    return snapshot->to_paintable(Gdk::Graphene::Size(final_width, final_height));
+    auto paintable = snapshot->to_paintable(Gdk::Graphene::Size(width * scale, height * scale));
+
+    return paintable;
 }
 
 bool
 vfs::file::thumbnail_data::is_loaded(const vfs::thumbnail::thumbnail_size size) const noexcept
 {
-    switch (size)
-    {
-        case thumbnail::thumbnail_size::normal:
-            return normal != nullptr;
-        case thumbnail::thumbnail_size::large:
-            return large != nullptr;
-        case thumbnail::thumbnail_size::x_large:
-            return x_large != nullptr;
-        case thumbnail::thumbnail_size::xx_large:
-            return xx_large != nullptr;
-        default:
-            std::unreachable();
-    }
+    std::scoped_lock lock(mutex_);
+
+    return entries_.contains(size);
 }
 
 void
 vfs::file::thumbnail_data::clear() noexcept
 {
-    normal = nullptr;
-    large = nullptr;
-    x_large = nullptr;
-    xx_large = nullptr;
+    std::scoped_lock lock(mutex_);
+
+    entries_.clear();
 }
