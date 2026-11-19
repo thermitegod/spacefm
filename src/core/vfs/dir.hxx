@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include <chrono>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -129,7 +128,7 @@ class dir : public std::enable_shared_from_this<dir>
     u64 xhidden_count_;         // filenames starting with '.' and user hidden files
 
     // batch handling for file events
-    void notify_file_change(const std::chrono::milliseconds timeout) noexcept;
+    void notify_file_change() noexcept;
     // file change notify
     void update_created_files() noexcept;
     void update_changed_files() noexcept;

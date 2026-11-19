@@ -492,8 +492,10 @@ vfs::dir::is_directory_empty() const noexcept
 }
 
 void
-vfs::dir::notify_file_change(const std::chrono::milliseconds timeout) noexcept
+vfs::dir::notify_file_change() noexcept
 {
+    static constexpr std::chrono::milliseconds debounce{500};
+
     if (!timer_running_)
     {
         timer_running_ = true;
@@ -507,7 +509,7 @@ vfs::dir::notify_file_change(const std::chrono::milliseconds timeout) noexcept
 
                 timer_running_ = false;
             },
-            static_cast<std::uint32_t>(timeout.count()),
+            static_cast<std::uint32_t>(debounce.count()),
             Glib::PRIORITY_LOW);
     }
 }
@@ -660,7 +662,7 @@ vfs::dir::on_file_created(const std::filesystem::path& path) noexcept
         events_.created.insert(path.filename());
     }
 
-    notify_file_change(std::chrono::milliseconds(200));
+    notify_file_change();
 }
 
 void
@@ -676,7 +678,7 @@ vfs::dir::on_file_deleted(const std::filesystem::path& path) noexcept
         events_.deleted.insert(path.filename());
     }
 
-    notify_file_change(std::chrono::milliseconds(200));
+    notify_file_change();
 }
 
 void
@@ -697,7 +699,7 @@ vfs::dir::on_file_changed(const std::filesystem::path& path) noexcept
         events_.changed.insert(path.filename());
     }
 
-    notify_file_change(std::chrono::milliseconds(500));
+    notify_file_change();
 }
 
 void
