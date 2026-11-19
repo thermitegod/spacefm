@@ -29,49 +29,46 @@ namespace vfs::thumbnail
 class thumbnailer
 {
   private:
-    explicit thumbnailer(const std::filesystem::path& path);
-
-  public:
-    thumbnailer() = delete;
-
-    [[nodiscard]] static std::shared_ptr<vfs::thumbnail::thumbnailer>
-    create(const std::filesystem::path& path) noexcept;
-
-    [[nodiscard]] const std::filesystem::path&
-    path() const noexcept
-    {
-        return path_;
-    }
-
-    [[nodiscard]] std::string_view
-    exec() const noexcept
-    {
-        return thumbnailer_entry_.exec;
-    }
-
-    [[nodiscard]] std::string_view
-    try_exec() const noexcept
-    {
-        return thumbnailer_entry_.try_exec;
-    }
-
-    [[nodiscard]] std::span<const std::string>
-    mime_types() const noexcept
-    {
-        return thumbnailer_entry_.mime_types;
-    }
-
-  private:
-    std::filesystem::path path_;
-
-    vfs::error_code parse_thumbnailer_file() noexcept;
-
-    struct thumbnailer_entry_data final
+    struct entry_data final
     {
         std::string exec;
         std::string try_exec;
         std::vector<std::string> mime_types;
     };
-    thumbnailer_entry_data thumbnailer_entry_;
+
+    explicit thumbnailer(const std::filesystem::path& path, entry_data entry) noexcept;
+
+  public:
+    [[nodiscard]] static std::shared_ptr<vfs::thumbnail::thumbnailer>
+    create(const std::filesystem::path& path) noexcept;
+
+    [[nodiscard]] const std::filesystem::path& path() const noexcept;
+    [[nodiscard]] std::string_view exec() const noexcept;
+    [[nodiscard]] std::string_view try_exec() const noexcept;
+    [[nodiscard]] std::span<const std::string> mime_types() const noexcept;
+
+  private:
+    std::filesystem::path path_;
+    entry_data thumbnailer_entry_;
 };
+
+class thumbnailer_registry final
+{
+  public:
+    explicit thumbnailer_registry(
+        std::vector<std::shared_ptr<vfs::thumbnail::thumbnailer>> thumbnailers) noexcept;
+
+    [[nodiscard]] std::shared_ptr<vfs::thumbnail::thumbnailer>
+    find(const std::string_view mime_type) const noexcept;
+
+    [[nodiscard]] std::span<const std::shared_ptr<vfs::thumbnail::thumbnailer>>
+    thumbnailers() const noexcept;
+
+  private:
+    std::vector<std::shared_ptr<vfs::thumbnail::thumbnailer>> thumbnailers_;
+    std::unordered_map<std::string, std::shared_ptr<vfs::thumbnail::thumbnailer>> mime_;
+};
+
+[[nodiscard]] std::shared_ptr<const vfs::thumbnail::thumbnailer_registry>
+current_thumbnailers() noexcept;
 } // namespace vfs::thumbnail

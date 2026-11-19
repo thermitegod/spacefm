@@ -28,8 +28,6 @@
 
 #include <ztd/ztd.hxx>
 
-#include "vfs/user-dirs.hxx"
-
 #include "vfs/thumbnails/create.hxx"
 #include "vfs/thumbnails/manager.hxx"
 #include "vfs/thumbnails/thumbnailer.hxx"
@@ -60,44 +58,6 @@ constexpr std::array retry_delays{
 vfs::thumbnail::manager::manager() noexcept
 {
     // logger::debug<logger::vfs>("vfs::thumbnail::manager::manager()   {}", logger::utils::ptr(this));
-
-    const std::array<std::filesystem::path, 2> dirs{
-        "/usr/share/thumbnailers",
-        vfs::user::data() / "thumbnailers",
-    };
-
-    for (const auto& dir : dirs)
-    {
-        if (!std::filesystem::exists(dir) || !std::filesystem::is_directory(dir))
-        {
-            continue;
-        }
-
-        for (const auto& entry : std::filesystem::directory_iterator(dir))
-        {
-            if (entry.is_regular_file() && entry.path().extension() == ".thumbnailer")
-            {
-                auto thumbnailer = vfs::thumbnail::thumbnailer::create(entry.path());
-                if (!thumbnailer)
-                {
-                    continue;
-                }
-
-                // Blacklist gdk-pixbuf-thumbnailer;
-                if (thumbnailer->exec().contains("gdk-pixbuf-thumbnailer"))
-                {
-                    // logger::warn<logger::vfs>("Blacklisted thumbnailer: {}", thumbnailer->path());
-                    continue;
-                }
-
-                for (const auto& mime_type : thumbnailer->mime_types())
-                {
-                    // logger::debug<logger::vfs>("Registered thumbnailer for MIME type: {} -> {}", mime_type, thumbnailer->try_exec());
-                    thumbnailers_[mime_type] = thumbnailer;
-                }
-            }
-        }
-    }
 }
 
 void
@@ -115,8 +75,9 @@ vfs::thumbnail::manager::request(const request_data& request) noexcept
         return;
     }
 
-    const auto it = thumbnailers_.find(request.file->mime_type()->type());
-    if (it == thumbnailers_.cend())
+    const auto thumbnailer =
+        vfs::thumbnail::current_thumbnailers()->find(request.file->mime_type()->type());
+    if (!thumbnailer)
     {
         // logger::debug<logger::vfs>("No registered thumbnailer for MIME type");
         return;
@@ -125,7 +86,7 @@ vfs::thumbnail::manager::request(const request_data& request) noexcept
     {
         std::scoped_lock lock(mutex_);
         pending_.emplace(std::chrono::steady_clock::now(),
-                         pending_item{request.file, it->second, request.size, 0});
+                         pending_item{request.file, thumbnailer, request.size, 0});
     }
     cv_.notify_one();
 }

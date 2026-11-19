@@ -100,35 +100,7 @@ main(int argc, char** argv)
         files.push_back(vfs::file::create(dfile.path()));
     }
 
-    std::unordered_map<std::string, std::shared_ptr<vfs::thumbnail::thumbnailer>> thumbnailers;
-
-    std::array<std::filesystem::path, 2> dirs;
-    dirs[0] = "/usr/share/thumbnailers";
-    dirs[1] = vfs::user::data() / "thumbnailers";
-
-    for (const auto& dir : dirs)
-    {
-        if (!std::filesystem::exists(dir) || !std::filesystem::is_directory(dir))
-        {
-            continue;
-        }
-
-        for (const auto& entry : std::filesystem::directory_iterator(dir))
-        {
-            if (entry.is_regular_file() && entry.path().extension() == ".thumbnailer")
-            {
-                auto thumbnailer = vfs::thumbnail::thumbnailer::create(entry.path());
-                if (thumbnailer)
-                {
-                    for (const auto& mime_type : thumbnailer->mime_types())
-                    {
-                        // logger::debug<logger::vfs>("Registered thumbnailer for MIME type: {} -> {}", mime_type, thumbnailer->try_exec());
-                        thumbnailers[mime_type] = thumbnailer;
-                    }
-                }
-            }
-        }
-    }
+    const auto thumbnailers = vfs::thumbnail::current_thumbnailers();
 
     std::size_t created{0};
     std::size_t failed{0};
@@ -136,17 +108,19 @@ main(int argc, char** argv)
     std::size_t unsupported{0};
 
     std::ranges::for_each(
+        //
         files,
         [&](const auto& file)
         {
-            const auto it = thumbnailers.find(std::string{file->mime_type()->type()});
-            if (it == thumbnailers.cend())
+            const auto thumbnailer = thumbnailers->find(file->mime_type()->type());
+            if (!thumbnailer)
             {
                 unsupported += 1;
                 return;
             }
 
-            const auto result = vfs::thumbnail::create(it->second, file, thumbnail_size);
+            const auto result = vfs::thumbnail::create(thumbnailer, file, thumbnail_size);
+
             if (!result)
             {
                 if (result.error() == vfs::thumbnail::create_error::mtime)

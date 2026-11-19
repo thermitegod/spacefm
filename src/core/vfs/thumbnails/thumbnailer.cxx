@@ -13,147 +13,217 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <chrono>
+#include <algorithm>
 #include <filesystem>
 #include <memory>
-#include <mutex>
-#include <shared_mutex>
-#include <stdexcept>
-#include <unordered_map>
+#include <span>
+#include <unordered_set>
 
 #include <glibmm.h>
 
 #include <ztd/ztd.hxx>
 
+#include "vfs/user-dirs.hxx"
+
 #include "vfs/thumbnails/thumbnailer.hxx"
 
 #include "logger.hxx"
 
-namespace
+vfs::thumbnail::thumbnailer::thumbnailer(const std::filesystem::path& path,
+                                         entry_data entry) noexcept
+    : path_(path),
+      thumbnailer_entry_(std::move(entry))
 {
-struct thumbnailer_cache_data final
-{
-    std::shared_ptr<vfs::thumbnail::thumbnailer> thumbnailer;
-    std::chrono::system_clock::time_point mtime;
-};
-
-std::shared_mutex thumbnailers_cache_mutex;
-std::unordered_map<std::filesystem::path, thumbnailer_cache_data> thumbnailers_cache;
-} // namespace
+    // logger::info<logger::vfs>("vfs::thumbnail::thumbnailer({})", logger::utils::ptr(this));
+}
 
 std::shared_ptr<vfs::thumbnail::thumbnailer>
 vfs::thumbnail::thumbnailer::create(const std::filesystem::path& path) noexcept
-{
-    {
-        std::shared_lock lock(thumbnailers_cache_mutex);
-        const auto it = thumbnailers_cache.find(path);
-        if (it != thumbnailers_cache.cend())
-        {
-            // logger::trace<logger::vfs>("vfs::thumbnail::thumbnailer({})  cache   {}", logger::utils::ptr(it->second.thumbnailer), path);
-            const auto stat = ztd::stat::create(it->second.thumbnailer->path());
-            if (stat && stat->mtime() == it->second.mtime)
-            {
-                return it->second.thumbnailer;
-            }
-            // logger::trace<logger::vfs>("vfs::thumbnail::thumbnailer({})  changed on disk, reloading", logger::utils::ptr(it->second.thumbnailer));
-        }
-    }
-
-    struct hack : public vfs::thumbnail::thumbnailer
-    {
-        hack(const std::filesystem::path& path) : thumbnailer(path) {}
-    };
-
-    std::shared_ptr<vfs::thumbnail::thumbnailer> thumbnailer;
-    try
-    {
-        thumbnailer = std::make_shared<hack>(path);
-    }
-    catch (...)
-    {
-        return nullptr;
-    }
-
-    const auto stat = ztd::stat::create(thumbnailer->path());
-    if (!stat)
-    {
-        return nullptr;
-    }
-
-    std::unique_lock lock(thumbnailers_cache_mutex);
-    const auto [it, _] = thumbnailers_cache.insert_or_assign(path,
-                                                             thumbnailer_cache_data{
-                                                                 std::move(thumbnailer),
-                                                                 stat->mtime(),
-                                                             });
-    // logger::trace<logger::vfs>("vfs::thumbnail::thumbnailer({})  new     {}", logger::utils::ptr(it->second.thumbnailer), path);
-    return it->second.thumbnailer;
-}
-
-vfs::thumbnail::thumbnailer::thumbnailer(const std::filesystem::path& path) : path_(path)
-{
-    // logger::info<logger::vfs>("vfs::thumbnail::thumbnailer({})", logger::utils::ptr(this));
-
-    auto result = parse_thumbnailer_file();
-    if (result != vfs::error_code::none)
-    {
-        throw std::runtime_error("Failed to parse");
-    }
-}
-
-vfs::error_code
-vfs::thumbnail::thumbnailer::parse_thumbnailer_file() noexcept
 {
     static constexpr auto THUMBNAILER_ENTRY_GROUP = "Thumbnailer Entry";
     static constexpr auto THUMBNAILER_ENTRY_KEY_EXEC = "Exec";
     static constexpr auto THUMBNAILER_ENTRY_KEY_TRYEXEC = "TryExec";
     static constexpr auto THUMBNAILER_ENTRY_KEY_MIMETYPE = "MimeType";
 
-    const auto kf = Glib::KeyFile::create();
-    const auto loaded = kf->load_from_file(path_, Glib::KeyFile::Flags::NONE);
-
-    if (!loaded)
+    struct hack : public vfs::thumbnail::thumbnailer
     {
-        logger::error<logger::vfs>("Failed to load thumbnailer file: {}", path_);
-        return vfs::error_code::parse_error;
-    }
-
-    if (kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_EXEC))
-    {
-        thumbnailer_entry_.exec =
-            kf->get_string(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_EXEC);
-    }
-    else
-    {
-        return vfs::error_code::key_not_found;
-    }
-
-    if (kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_MIMETYPE))
-    {
-        try
+        hack(const std::filesystem::path& path, entry_data entry)
+            : thumbnailer(path, std::move(entry))
         {
-            auto mime_types =
-                kf->get_string_list(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_MIMETYPE);
-            for (const auto& mime_type : mime_types)
+        }
+    };
+
+    try
+    {
+        const auto kf = Glib::KeyFile::create();
+        if (!kf->load_from_file(path, Glib::KeyFile::Flags::NONE))
+        {
+            logger::error<logger::vfs>("Failed to load thumbnailer file: {}", path);
+            return nullptr;
+        }
+
+        if (!kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_EXEC) ||
+            !kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_MIMETYPE))
+        {
+            return nullptr;
+        }
+
+        entry_data entry;
+        entry.exec = kf->get_string(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_EXEC);
+
+        for (const auto& mime_type :
+             kf->get_string_list(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_MIMETYPE))
+        {
+            entry.mime_types.push_back(mime_type);
+        }
+
+        if (kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_TRYEXEC))
+        {
+            entry.try_exec = kf->get_string(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_TRYEXEC);
+        }
+
+        return std::make_shared<hack>(path, std::move(entry));
+    }
+    catch (const Glib::Error& e)
+    {
+        logger::error<logger::vfs>("Failed to parse thumbnailer file {}: {}", path, e.what());
+        return nullptr;
+    }
+}
+
+[[nodiscard]] const std::filesystem::path&
+vfs::thumbnail::thumbnailer::path() const noexcept
+{
+    return path_;
+}
+
+[[nodiscard]] std::string_view
+vfs::thumbnail::thumbnailer::exec() const noexcept
+{
+    return thumbnailer_entry_.exec;
+}
+
+[[nodiscard]] std::string_view
+vfs::thumbnail::thumbnailer::try_exec() const noexcept
+{
+    return thumbnailer_entry_.try_exec;
+}
+
+[[nodiscard]] std::span<const std::string>
+vfs::thumbnail::thumbnailer::mime_types() const noexcept
+{
+    return thumbnailer_entry_.mime_types;
+}
+
+///////////////////////
+
+vfs::thumbnail::thumbnailer_registry::thumbnailer_registry(
+    std::vector<std::shared_ptr<vfs::thumbnail::thumbnailer>> thumbnailers) noexcept
+    : thumbnailers_(std::move(thumbnailers))
+{
+    for (const auto& thumbnailer : thumbnailers_)
+    {
+        for (const auto& mime_type : thumbnailer->mime_types())
+        {
+            mime_[mime_type] = thumbnailer;
+        }
+    }
+}
+
+std::shared_ptr<vfs::thumbnail::thumbnailer>
+vfs::thumbnail::thumbnailer_registry::find(const std::string_view mime_type) const noexcept
+{
+    const auto it = mime_.find(std::string{mime_type});
+    return it != mime_.cend() ? it->second : nullptr;
+}
+
+[[nodiscard]] std::span<const std::shared_ptr<vfs::thumbnail::thumbnailer>>
+vfs::thumbnail::thumbnailer_registry::thumbnailers() const noexcept
+{
+    return thumbnailers_;
+}
+
+///////////////////////
+
+namespace
+{
+[[nodiscard]] std::vector<std::filesystem::path>
+thumbnailer_dirs() noexcept
+{
+    std::vector<std::filesystem::path> dirs;
+    dirs.push_back(vfs::user::data() / "thumbnailers");
+    for (const auto& dir : Glib::get_system_data_dirs())
+    {
+        dirs.push_back(std::filesystem::path{dir} / "thumbnailers");
+    }
+    return dirs;
+}
+
+[[nodiscard]] std::shared_ptr<const vfs::thumbnail::thumbnailer_registry>
+scan_thumbnailers() noexcept
+{
+    std::vector<std::shared_ptr<vfs::thumbnail::thumbnailer>> result;
+    std::unordered_set<std::string> seen;
+
+    for (const auto& dir : thumbnailer_dirs())
+    {
+        if (!std::filesystem::exists(dir))
+        {
+            continue;
+        }
+
+        std::vector<std::filesystem::path> paths;
+
+        for (const auto& file : std::filesystem::directory_iterator(dir))
+        {
+            if (file.is_regular_file() && file.path().extension() == ".thumbnailer")
             {
-                thumbnailer_entry_.mime_types.push_back(mime_type);
+                paths.push_back(file.path());
             }
         }
-        catch (...)
+
+        std::ranges::sort(paths);
+
+        for (const auto& path : paths)
         {
-            return vfs::error_code::parse_error;
+            if (!seen.insert(path.filename().string()).second)
+            {
+                continue;
+            }
+
+            auto thumbnailer = vfs::thumbnail::thumbnailer::create(path);
+            if (!thumbnailer)
+            {
+                continue;
+            }
+
+            // Blacklist gdk-pixbuf-thumbnailer;
+            if (thumbnailer->exec().contains("gdk-pixbuf-thumbnailer"))
+            {
+                // logger::warn<logger::vfs>("Blacklisted thumbnailer: {}", path);
+                continue;
+            }
+
+            if (!thumbnailer->try_exec().empty() &&
+                Glib::find_program_in_path(std::string{thumbnailer->try_exec()}).empty())
+            {
+                // logger::debug<logger::vfs>("TryExec not found: {}", thumbnailer->try_exec());
+                continue;
+            }
+
+            result.push_back(std::move(thumbnailer));
         }
     }
-    else
-    {
-        return vfs::error_code::key_not_found;
-    }
 
-    if (kf->has_key(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_TRYEXEC))
-    {
-        thumbnailer_entry_.try_exec =
-            kf->get_string(THUMBNAILER_ENTRY_GROUP, THUMBNAILER_ENTRY_KEY_TRYEXEC);
-    }
+    std::ranges::reverse(result);
 
-    return loaded ? vfs::error_code::none : vfs::error_code::parse_error;
+    return std::make_shared<const vfs::thumbnail::thumbnailer_registry>(std::move(result));
+}
+} // namespace
+
+std::shared_ptr<const vfs::thumbnail::thumbnailer_registry>
+vfs::thumbnail::current_thumbnailers() noexcept
+{
+    static auto state = scan_thumbnailers();
+    return state;
 }

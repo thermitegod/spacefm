@@ -78,9 +78,6 @@ class manager final
     std::mutex mutex_;
     std::condition_variable_any cv_;
 
-    std::unordered_map<std::string_view, std::shared_ptr<vfs::thumbnail::thumbnailer>>
-        thumbnailers_;
-
   public:
     [[nodiscard]] auto&
     signal_thumbnail_created() noexcept
