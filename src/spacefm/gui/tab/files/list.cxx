@@ -379,8 +379,8 @@ gui::list::on_bind_size(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -410,8 +410,8 @@ gui::list::on_bind_bytes(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -441,8 +441,8 @@ gui::list::on_bind_type(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -472,8 +472,8 @@ gui::list::on_bind_mime(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -503,8 +503,8 @@ gui::list::on_bind_perm(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -534,8 +534,8 @@ gui::list::on_bind_owner(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -565,8 +565,8 @@ gui::list::on_bind_group(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -596,8 +596,8 @@ gui::list::on_bind_atime(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -627,8 +627,8 @@ gui::list::on_bind_btime(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -658,8 +658,8 @@ gui::list::on_bind_ctime(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
@@ -689,8 +689,8 @@ gui::list::on_bind_mtime(const Glib::RefPtr<Gtk::ListItem>& item) noexcept
 
     update_label();
 
-    auto connection = std::make_unique<sigc::connection>();
-    col->signal_changed().connect(update_label);
+    auto connection =
+        std::make_unique<sigc::connection>(col->signal_changed().connect(update_label));
 
     item->set_data("connection",
                    connection.release(),
