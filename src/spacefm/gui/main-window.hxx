@@ -56,15 +56,18 @@ class main_window : public Gtk::ApplicationWindow
 
     Gtk::Box box_;
     gui::menubar menubar_;
+    Gtk::Paned pane_;
 
     gui::layout layout_ = gui::layout(*this, window_id_, volume_manager_, task_manager_, settings_);
 
-    Gtk::ScrolledWindow task_scroll_;
-    gui::task tasks_ = gui::task(*this, task_manager_);
+    gui::task tasks_ = gui::task(*this, task_manager_, settings_);
 
     bool keep_state_ = false;
 
     void add_shortcuts() noexcept;
+
+    void setup_task_pane() noexcept;
+    void toggle_task_pane() noexcept;
 
     void on_open() noexcept;
     void on_open_search() noexcept;
@@ -75,6 +78,7 @@ class main_window : public Gtk::ApplicationWindow
     void on_quit() noexcept;
     void on_set_title() noexcept;
     void on_fullscreen() noexcept;
+    void on_open_task_manager() noexcept;
     void on_open_keybindings() noexcept;
     void on_open_preferences() noexcept;
     void on_bookmark_add() noexcept;

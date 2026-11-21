@@ -196,6 +196,7 @@ gui::dialog::preferences::preferences(Gtk::ApplicationWindow& parent,
     init_general_tab();
     init_interface_tab();
     init_behavior_tab();
+    init_tasks_tab();
     init_dialog_tab();
     init_defaults_tab();
 
@@ -314,6 +315,18 @@ gui::dialog::preferences::init_behavior_tab() noexcept
 }
 
 void
+gui::dialog::preferences::init_tasks_tab() noexcept
+{
+    auto* page = Gtk::make_managed<preference_page>();
+    notebook_.append_page(*page, "Tasks");
+
+    page->add_section("Tasks");
+
+    page->add_checkbox("Show task panel at start", settings_->tasks.show_on_start);
+    page->add_checkbox("Keep panel visible after all tasks finish", settings_->tasks.keep_visible);
+}
+
+void
 gui::dialog::preferences::init_dialog_tab() noexcept
 {
     auto* page = Gtk::make_managed<preference_page>();
@@ -352,6 +365,23 @@ gui::dialog::preferences::init_dialog_tab() noexcept
     page->add_checkbox("BLAKE2b(512)", settings_->dialog.properties.hash_blake2b_512);
     page->add_checkbox("Whirlpool", settings_->dialog.properties.hash_whirlpool);
     page->add_checkbox("CRC32", settings_->dialog.properties.hash_crc32);
+
+    page->add_section("Task Manager Columns");
+
+    page->add_checkbox("Task", settings_->dialog.task.columns.kind);
+    page->add_checkbox("Id", settings_->dialog.task.columns.id);
+    page->add_checkbox("State", settings_->dialog.task.columns.state);
+    page->add_checkbox("Current File", settings_->dialog.task.columns.file);
+    page->add_checkbox("Progress", settings_->dialog.task.columns.progress);
+    page->add_checkbox("Percent", settings_->dialog.task.columns.percent);
+    page->add_checkbox("ETA", settings_->dialog.task.columns.eta);
+    page->add_checkbox("Items", settings_->dialog.task.columns.items);
+    page->add_checkbox("Size", settings_->dialog.task.columns.size);
+    page->add_checkbox("Done Size", settings_->dialog.task.columns.done);
+    page->add_checkbox("Total Size", settings_->dialog.task.columns.total);
+    page->add_checkbox("Elapsed", settings_->dialog.task.columns.elapsed);
+    page->add_checkbox("Speed", settings_->dialog.task.columns.speed);
+    page->add_checkbox("Estimated Finish", settings_->dialog.task.columns.finish);
 }
 
 void

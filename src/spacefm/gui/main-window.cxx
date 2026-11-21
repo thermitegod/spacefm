@@ -35,6 +35,7 @@
 #include "gui/dialog/bookmarks.hxx"
 #include "gui/dialog/donate.hxx"
 #include "gui/dialog/preferences.hxx"
+#include "gui/dialog/task.hxx"
 #include "gui/dialog/text.hxx"
 
 #include "logger.hxx"
@@ -89,12 +90,14 @@ gui::main_window::main_window(const Glib::RefPtr<Gtk::Application>& app,
 #endif
 
     box_.set_orientation(Gtk::Orientation::VERTICAL);
-    set_child(box_);
-
     box_.append(menubar_);
     box_.append(layout_);
-    box_.append(tasks_);
-    tasks_.set_visible(false);
+    pane_.set_orientation(Gtk::Orientation::VERTICAL);
+    pane_.set_start_child(box_);
+    pane_.set_end_child(tasks_);
+    setup_task_pane();
+
+    set_child(pane_);
 
     add_action("open", [this]() { on_open(); });
     add_action("search", [this]() { on_open_search(); });
@@ -111,6 +114,8 @@ gui::main_window::main_window(const Glib::RefPtr<Gtk::Application>& app,
     add_action("about", [this]() { on_open_about(); });
     add_action("bookmark_add", [this]() { on_bookmark_add(); });
     add_action("bookmark_manager", [this]() { on_open_bookmark_manager(); });
+    add_action("task_manager", [this]() { on_open_task_manager(); });
+    add_action("task_pane", [this]() { toggle_task_pane(); });
 
     const std::vector<std::pair<config::panel_id, Glib::ustring>> panel_map = {
         {config::panel_id::panel_1, "panel_1"},
@@ -308,6 +313,21 @@ gui::main_window::add_shortcuts() noexcept
 }
 
 void
+gui::main_window::setup_task_pane() noexcept
+{
+    pane_.set_resize_start_child(true);
+    pane_.set_shrink_start_child(false);
+    pane_.set_resize_end_child(false);
+    pane_.set_shrink_end_child(false);
+}
+
+void
+gui::main_window::toggle_task_pane() noexcept
+{
+    tasks_.toggle_visible();
+}
+
+void
 gui::main_window::on_close() noexcept
 {
     close();
@@ -442,6 +462,12 @@ gui::main_window::on_fullscreen() noexcept
     {
         unfullscreen();
     }
+}
+
+void
+gui::main_window::on_open_task_manager() noexcept
+{
+    Gtk::make_managed<gui::dialog::task>(*this, task_manager_, settings_);
 }
 
 void

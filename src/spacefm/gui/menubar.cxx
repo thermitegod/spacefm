@@ -56,6 +56,13 @@ gui::menubar::create_file() noexcept
 
     {
         auto section = Gio::Menu::create();
+        section->append("Task Manager", "win.task_manager");
+
+        menu->append_section(section);
+    }
+
+    {
+        auto section = Gio::Menu::create();
         Glib::RefPtr<Gio::MenuItem> item;
 
         item = Gio::MenuItem::create("New Window", "win.new_window");
@@ -120,7 +127,7 @@ gui::menubar::create_view() noexcept
 
     {
         auto section = Gio::Menu::create();
-        section->append("Task Manager", "win.todo"); // TODO SUBMENU
+        section->append("Task Pane", "win.task_pane");
 
         menu->append_section(section);
     }

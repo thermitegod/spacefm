@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <deque>
 #include <flat_map>
 #include <mutex>
@@ -243,6 +244,13 @@ struct settings_on_disk
     };
     behavior behavior;
 
+    struct tasks final
+    {
+        bool keep_visible = false;
+        bool show_on_start = false;
+    };
+    tasks tasks;
+
     struct dialog final
     {
         struct create final
@@ -284,6 +292,29 @@ struct settings_on_disk
             bool hash_crc32{false};
         };
         properties properties;
+
+        struct task final
+        {
+            struct columns final
+            {
+                bool kind = true;
+                bool id = false;
+                bool state = true;
+                bool file = true;
+                bool progress = true;
+                bool percent = false;
+                bool eta = true;
+                bool items = true;
+                bool size = true;
+                bool done = false;
+                bool total = false;
+                bool elapsed = true;
+                bool speed = false;
+                bool finish = false;
+            };
+            columns columns;
+        };
+        task task;
     };
     dialog dialog;
 

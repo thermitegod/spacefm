@@ -8,6 +8,7 @@ sources = files(
     'gui/main-window.cxx',
     'gui/menubar.cxx',
     'gui/task.cxx',
+    'gui/task-view.cxx',
 
     'gui/tab/path.cxx',
     'gui/tab/search.cxx',
@@ -35,6 +36,7 @@ sources = files(
     'gui/dialog/rename.cxx',
     'gui/dialog/preferences.cxx',
     'gui/dialog/properties.cxx',
+    'gui/dialog/task.cxx',
     'gui/dialog/text.cxx',
 
     'gui/dialog/media/audio-video-metadata.cxx',
