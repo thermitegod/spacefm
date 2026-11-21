@@ -51,7 +51,7 @@ class create : public Gtk::ApplicationWindow
     create(Gtk::ApplicationWindow& parent, const std::filesystem::path& cwd,
            const std::shared_ptr<vfs::file>& file, const create_mode mode,
            const std::shared_ptr<config::settings>& settings);
-    ~create();
+    ~create() override;
 
   private:
     std::shared_ptr<config::settings> settings_;

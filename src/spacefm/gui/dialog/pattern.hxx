@@ -29,7 +29,7 @@ class pattern : public Gtk::ApplicationWindow
 {
   public:
     pattern(Gtk::ApplicationWindow& parent, std::string_view pattern);
-    ~pattern();
+    ~pattern() override;
 
   protected:
     Gtk::Box box_;
