@@ -142,6 +142,8 @@ main(int argc, char* argv[])
                 config_manager->load();
                 initialized = true;
 
+                auto task_manager = vfs::task_manager::create();
+
                 auto volume_manager = vfs::volume_manager::create();
                 volume_manager->signal_mounted().connect(
                     [app, settings](const std::filesystem::path& path)
@@ -171,6 +173,7 @@ main(int argc, char* argv[])
 
                     window = Gtk::make_managed<gui::main_window>(app,
                                                                  window_id,
+                                                                 task_manager,
                                                                  volume_manager,
                                                                  settings);
                     window->present();
@@ -181,6 +184,7 @@ main(int argc, char* argv[])
                     {
                         window = Gtk::make_managed<gui::main_window>(app,
                                                                      window_id,
+                                                                     task_manager,
                                                                      volume_manager,
                                                                      settings);
                         window->present();

@@ -42,9 +42,11 @@
 
 gui::main_window::main_window(const Glib::RefPtr<Gtk::Application>& app,
                               const std::uint64_t window_id,
+                              const std::shared_ptr<vfs::task_manager>& task_manager,
                               const std::shared_ptr<vfs::volume_manager>& volume_manager,
                               const std::shared_ptr<config::settings>& settings)
     : window_id_(window_id),
+      task_manager_(task_manager),
       volume_manager_(volume_manager),
       settings_(settings)
 {
@@ -389,6 +391,7 @@ gui::main_window::on_open_new_window() noexcept
 
     auto* window = Gtk::make_managed<gui::main_window>(get_application(),
                                                        *new_window_id,
+                                                       task_manager_,
                                                        volume_manager_,
                                                        settings_);
     window->present();
@@ -411,6 +414,7 @@ gui::main_window::on_restore_window() noexcept
 
     auto* window = Gtk::make_managed<gui::main_window>(get_application(),
                                                        *restored_window_id,
+                                                       task_manager_,
                                                        volume_manager_,
                                                        settings_);
     window->present();
