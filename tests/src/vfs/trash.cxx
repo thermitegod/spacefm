@@ -66,7 +66,7 @@ TEST_SUITE("vfs::trash")
             vfs::trashinfo info{.path = "/home/user/file.txt",
                                 .time = std::chrono::system_clock::now()};
 
-            vfs::trashinfo_write(path, info);
+            auto _ = vfs::trashinfo_write(path, info);
 
             auto result = vfs::trashinfo_read(path);
 

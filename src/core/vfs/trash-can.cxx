@@ -13,15 +13,16 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <chrono>
+#include <expected>
 #include <filesystem>
 #include <format>
-#include <memory>
-#include <mutex>
-#include <shared_mutex>
+#include <sstream>
 #include <string>
 #include <system_error>
-#include <unordered_map>
+
+#include <unistd.h>
 
 #include <glibmm.h>
 #include <gtkmm.h>
@@ -32,86 +33,53 @@
 #include "vfs/user-dirs.hxx"
 
 #include "vfs/utils/utils.hxx"
+#include "vfs/utils/wrappers.hxx"
 
 #include "logger.hxx"
 
-namespace
+vfs::trash_can::trash_can(const std::filesystem::path& topdir,
+                          const std::filesystem::path& trash_path) noexcept
+    : topdir_(topdir),
+      trash_path_(trash_path),
+      files_path_(trash_path_ / "files"),
+      info_path_(trash_path_ / "info")
 {
-std::shared_mutex trash_cache_mutex;
-std::unordered_map<u64, std::shared_ptr<vfs::trash_can>> trash_cache;
-} // namespace
-
-vfs::trash_can::trash_can(const std::filesystem::path& path) noexcept
-    : trash_path_(path),
-      files_path_(path / "files"),
-      info_path_(path / "info")
-{
-    // create_trash_dir();
 }
 
-u64
-vfs::trash_can::mount_id(const std::filesystem::path& path) noexcept
+bool
+vfs::trash_can::is_home() const noexcept
 {
-    const auto stat = ztd::statx::create(path, ztd::statx::symlink::no_follow);
-    return stat->mount_id();
+    return topdir_.empty();
 }
 
-std::shared_ptr<vfs::trash_can>
+std::expected<vfs::trash_can, std::error_code>
 vfs::trash_can::create(const std::filesystem::path& path) noexcept
 {
-    const auto id = mount_id(path);
-
+    const auto id = vfs::utils::mount_id(path);
+    if (!id)
     {
-        std::shared_lock lock(trash_cache_mutex);
-        const auto it = trash_cache.find(id);
-        if (it != trash_cache.cend())
-        {
-            return it->second;
-        }
+        return std::unexpected(id.error());
     }
 
-    std::filesystem::path trash_path;
-    if (id == mount_id(vfs::user::home()))
+    const auto mount = ztd::statmount::create(*id);
+    if (!mount)
     {
-        trash_path = vfs::user::data() / "Trash";
-    }
-    else
-    {
-        trash_path = toplevel(path) / std::format(".Trash-{}", getuid());
+        return std::unexpected(std::make_error_code(std::errc::no_such_device));
     }
 
-    struct hack : public vfs::trash_can
+    const auto home_id = vfs::utils::mount_id(vfs::user::home());
+    if (home_id && *home_id == *id)
     {
-        hack(const std::filesystem::path& path) : trash_can(path) {}
-    };
-    const auto trash = std::make_shared<hack>(trash_path);
-
-    std::unique_lock lock(trash_cache_mutex);
-    const auto [it, _] = trash_cache.try_emplace(id, trash);
-    return it->second;
-}
-
-std::filesystem::path
-vfs::trash_can::toplevel(const std::filesystem::path& path) noexcept
-{
-    const auto id = mount_id(path);
-
-    std::filesystem::path mount_path = path;
-    std::filesystem::path last_path;
-
-    // walk up the path until it gets to the root of the device
-    while (mount_id(mount_path) == id)
-    {
-        last_path = mount_path;
-        mount_path = mount_path.parent_path();
+        return trash_can(std::filesystem::path{}, vfs::user::data() / "Trash");
     }
-    return last_path;
+    const std::filesystem::path mount_point = mount->mount_point();
+    return trash_can(mount_point, mount_point / std::format(".Trash-{}", ::getuid()));
 }
 
 bool
 vfs::trash_can::trash(const std::filesystem::path& path) noexcept
 {
-    const auto trash = vfs::trash_can::create(path);
+    const auto trash = create(path);
     if (!trash)
     {
         return false;
@@ -123,13 +91,27 @@ vfs::trash_can::trash(const std::filesystem::path& path) noexcept
         return false;
     }
 
-    trash->create_trash_dir();
+    if (const auto ec = trash->create_trash_dir())
+    {
+        logger::error<logger::vfs>("Failed to create trash dir: {}", ec.message());
+        return false;
+    }
 
     const auto target_name = trash->unique_filename(path);
-    trash->create_trash_info(path, target_name);
-    trash->move(path, target_name);
-    // logger::debug<logger::vfs>("vfs::trash_can({}) trash   {}", trash->trash_path_, path);
 
+    if (const auto ec = trash->create_trash_info(path, target_name))
+    {
+        logger::error<logger::vfs>("Failed to write trash info file: {}", ec.message());
+        return false;
+    }
+
+    if (const auto ec = trash->move(path, target_name))
+    {
+        logger::error<logger::vfs>("Failed to trash file: {}", ec.message());
+        std::error_code ec_ignore;
+        std::filesystem::remove(trash->info_path_ / target_name += ".trashinfo", ec_ignore);
+        return false;
+    }
     return true;
 }
 
@@ -154,68 +136,61 @@ vfs::trash_can::unique_filename(const std::filesystem::path& path) const noexcep
     return vfs::utils::unique_path(files_path_, path.filename(), "_").filename();
 }
 
-void
+std::error_code
 vfs::trash_can::create_trash_dir() const noexcept
 {
-    const auto create_dir = [](const std::filesystem::path& path)
+    std::error_code ec;
+    for (const auto dir : {&trash_path_, &files_path_, &info_path_})
     {
-        if (!std::filesystem::is_directory(path))
+        const bool created = std::filesystem::create_directories(*dir, ec);
+        if (ec)
         {
-            std::filesystem::create_directories(path);
-            std::filesystem::permissions(path, std::filesystem::perms::owner_all);
+            return ec;
         }
-    };
-
-    create_dir(trash_path_);
-    create_dir(files_path_);
-    create_dir(info_path_);
+        if (created)
+        {
+            std::filesystem::permissions(*dir, std::filesystem::perms::owner_all, ec);
+            if (ec)
+            {
+                return ec;
+            }
+        }
+    }
+    return {};
 }
 
-void
+std::error_code
 vfs::trash_can::create_trash_info(const std::filesystem::path& path,
                                   const std::filesystem::path& target_filename) const noexcept
 {
-    const auto path_value = std::invoke(
-        [](const auto& path) -> std::string
+    std::filesystem::path value = path;
+    if (!is_home())
+    {
+        auto relative = path.lexically_relative(topdir_);
+        if (!relative.empty() && *relative.begin() != "..")
         {
-            const auto home = vfs::user::data() / "Trash";
+            value = relative;
+        }
+    }
 
-            const auto home_id = vfs::trash_can::mount_id(home);
-            const auto path_id = vfs::trash_can::mount_id(path);
-
-            if (path_id == home_id)
-            {
-                return path.string();
-            }
-            else
-            {
-                const auto toplevel = vfs::trash_can::toplevel(path);
-
-                return ztd::remove_prefix(path.string(), toplevel.string() += "/");
-            }
-        },
-        path);
-
-    const auto ec = trashinfo_write(info_path_ / target_filename += ".trashinfo",
-                                    {.path = path_value, .time = std::chrono::system_clock::now()});
-
-    logger::error_if<logger::vfs>(ec, "Failed to write trash info file: {}", ec.message());
+    return trashinfo_write(info_path_ / target_filename += ".trashinfo",
+                           {.path = value, .time = std::chrono::system_clock::now()});
 }
 
-void
+std::error_code
 vfs::trash_can::move(const std::filesystem::path& path,
                      const std::filesystem::path& target_filename) const noexcept
 {
     std::error_code ec;
     std::filesystem::rename(path, files_path_ / target_filename, ec);
-
-    logger::error_if<logger::vfs>(ec, "Failed to trash file: {}", ec.message());
+    return ec;
 }
 
 bool
 vfs::trash_can::is_trash_dir(const std::filesystem::path& path) const noexcept
 {
-    return path == trash_path_ || path == files_path_ || path == info_path_;
+    const auto relative = path.lexically_relative(trash_path_);
+    return !relative.empty() && *relative.begin() != "..";
 }
 
 std::error_code

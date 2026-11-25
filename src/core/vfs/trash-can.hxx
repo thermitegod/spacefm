@@ -16,10 +16,14 @@
 #pragma once
 
 #include <chrono>
+#include <expected>
 #include <filesystem>
-#include <memory>
 #include <optional>
+#include <span>
 #include <system_error>
+#include <vector>
+
+#include <cstdint>
 
 #include <ztd/ztd.hxx>
 
@@ -47,37 +51,31 @@ std::optional<trashinfo> trashinfo_read(const std::filesystem::path& infopath) n
 class trash_can
 {
   private:
-    explicit trash_can(const std::filesystem::path& path) noexcept;
+    trash_can(const std::filesystem::path& topdir,
+              const std::filesystem::path& trash_path) noexcept;
 
   public:
-    [[nodiscard]] static std::shared_ptr<vfs::trash_can>
+    [[nodiscard]] static std::expected<trash_can, std::error_code>
     create(const std::filesystem::path& path) noexcept;
 
-    // Move a file or directory into the trash.
     [[nodiscard]] static bool trash(const std::filesystem::path& path) noexcept;
-
-    // Restore a file or directory from the trash to its original location.
-    // Currently a NOOP
     [[nodiscard]] static bool restore(const std::filesystem::path& path) noexcept;
-
-    // Empty a trash can
-    // Currently a NOOP
     static void empty(const std::filesystem::path& path) noexcept;
+
+    [[nodiscard]] bool is_home() const noexcept;
 
     [[nodiscard]] std::filesystem::path
     unique_filename(const std::filesystem::path& path) const noexcept;
-    void create_trash_dir() const noexcept;
-    void create_trash_info(const std::filesystem::path& path,
-                           const std::filesystem::path& target_filename) const noexcept;
-    void move(const std::filesystem::path& path,
-              const std::filesystem::path& target_filename) const noexcept;
-
+    [[nodiscard]] std::error_code create_trash_dir() const noexcept;
+    [[nodiscard]] std::error_code
+    create_trash_info(const std::filesystem::path& path,
+                      const std::filesystem::path& target_filename) const noexcept;
+    [[nodiscard]] std::error_code move(const std::filesystem::path& path,
+                                       const std::filesystem::path& target_filename) const noexcept;
     [[nodiscard]] bool is_trash_dir(const std::filesystem::path& path) const noexcept;
 
   private:
-    [[nodiscard]] static u64 mount_id(const std::filesystem::path& path) noexcept;
-    [[nodiscard]] static std::filesystem::path toplevel(const std::filesystem::path& path) noexcept;
-
+    std::filesystem::path topdir_;
     std::filesystem::path trash_path_;
     std::filesystem::path files_path_;
     std::filesystem::path info_path_;
