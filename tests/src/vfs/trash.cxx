@@ -72,7 +72,7 @@ TEST_SUITE("vfs::trash")
 
             REQUIRE(result.has_value());
             CHECK(result->path == info.path);
-            CHECK(result->time == info.time);
+            CHECK(result->time == std::chrono::floor<std::chrono::seconds>(info.time));
         }
 
         SUBCASE("file extension wrong")

@@ -224,15 +224,20 @@ vfs::trashinfo_write(const std::filesystem::path& path, const vfs::trashinfo& in
     try
     {
         const auto kf = Glib::KeyFile::create();
-        // clang-format off
-        kf->set_string("Trash Info", "Path", std::format("{}", info.path));
-        kf->set_string("Trash Info", "DeletionDate", std::format("{:%Y-%m-%dT%H:%M:%S}", info.time));
-        // clang-format on
+        kf->set_string("Trash Info", "Path", info.path.string());
+        kf->set_string("Trash Info",
+                       "DeletionDate",
+                       std::format("{:%Y-%m-%dT%H:%M:%S}",
+                                   std::chrono::floor<std::chrono::seconds>(info.time)));
         kf->save_to_file(path);
     }
     catch (const Glib::FileError& e)
     {
         return std::make_error_code(std::errc{e.code()});
+    }
+    catch (const Glib::Error&)
+    {
+        return std::make_error_code(std::errc::io_error);
     }
     return {};
 }
@@ -240,32 +245,33 @@ vfs::trashinfo_write(const std::filesystem::path& path, const vfs::trashinfo& in
 std::optional<vfs::trashinfo>
 vfs::trashinfo_read(const std::filesystem::path& path) noexcept
 {
-    if (!std::filesystem::exists(path) || path.extension() != ".trashinfo")
+    if (path.extension() != ".trashinfo")
     {
         return std::nullopt;
     }
-
-    const auto kf = Glib::KeyFile::create();
-    const auto loaded = kf->load_from_file(path, Glib::KeyFile::Flags::NONE);
-    if (!loaded)
-    {
-        return std::nullopt;
-    }
-
-    trashinfo info{};
 
     try
     {
+        const auto kf = Glib::KeyFile::create();
+        if (!kf->load_from_file(path, Glib::KeyFile::Flags::NONE))
+        {
+            return std::nullopt;
+        }
+
+        trashinfo info{};
         info.path = kf->get_string("Trash Info", "Path");
+
         const auto date = kf->get_string("Trash Info", "DeletionDate");
         std::istringstream stream(date.raw());
         std::chrono::from_stream(stream, "%Y-%m-%dT%H:%M:%S", info.time);
+        if (stream.fail())
+        {
+            return std::nullopt;
+        }
+        return info;
     }
-    catch (const Glib::KeyFileError& e)
+    catch (const Glib::Error&)
     {
-        (void)e;
         return std::nullopt;
     }
-
-    return info;
 }
