@@ -135,22 +135,12 @@ vfs::trash_can::restore(const std::filesystem::path& path) const noexcept
         return std::make_error_code(std::errc::bad_message);
     }
 
-    std::filesystem::path dest = info->path;
-    if (dest.is_relative())
+    const auto dest_opt = original_path(*info);
+    if (!dest_opt)
     {
-        if (is_home())
-        {
-            return std::make_error_code(std::errc::bad_message);
-        }
-
-        dest = (topdir_ / dest).lexically_normal();
-
-        const auto relative = dest.lexically_relative(topdir_);
-        if (relative.empty() || *relative.begin() == "..")
-        { // infofile cannot escape mount root by using ".."
-            return std::make_error_code(std::errc::bad_message);
-        }
+        return std::make_error_code(std::errc::bad_message);
     }
+    const auto& dest = *dest_opt;
 
     if (!dest.has_filename())
     {
@@ -260,6 +250,111 @@ vfs::trash_can::is_trash_dir(const std::filesystem::path& path) const noexcept
 {
     const auto relative = path.lexically_relative(trash_path_);
     return !relative.empty() && *relative.begin() != "..";
+}
+
+std::vector<vfs::trash_can>
+vfs::trash_can::all() noexcept
+{
+    std::vector<trash_can> cans;
+    for (const auto mount_id : *ztd::listmount::create())
+    {
+        const auto mount = ztd::statmount::create(mount_id);
+        if (!mount)
+        {
+            continue;
+        }
+
+        auto can = create(mount->mount_point());
+        if (!can)
+        {
+            continue;
+        }
+
+        std::error_code ignored;
+        if (!std::filesystem::exists(can->trash_path_, ignored))
+        {
+            continue;
+        }
+
+        cans.push_back(std::move(*can));
+    }
+
+    std::ranges::sort(cans,
+                      [](const auto& a, const auto& b)
+                      {
+                          if (a.is_home() != b.is_home())
+                          {
+                              return a.is_home();
+                          }
+                          return a.trash_path_ < b.trash_path_;
+                      });
+
+    return cans;
+}
+
+std::vector<vfs::trash_item>
+vfs::trash_can::items() const noexcept
+{
+    std::vector<trash_item> items;
+
+    std::error_code ec;
+    std::filesystem::directory_iterator it(info_path_, ec);
+    for (const std::filesystem::directory_iterator end; !ec && it != end; it.increment(ec))
+    {
+        const auto& infofile = it->path();
+        if (infofile.extension() != ".trashinfo")
+        {
+            continue;
+        }
+
+        const auto info = trashinfo_read(infofile);
+        if (!info)
+        {
+            continue;
+        }
+
+        const auto original = original_path(*info);
+        if (!original)
+        {
+            continue;
+        }
+
+        items.push_back({
+            .original_filename = info->path.filename(),
+            .original_path = *original,
+
+            .trash_path = files_path_ / infofile.stem(),
+            .info_path = info_path_ / infofile.filename(),
+            .time = info->time,
+        });
+    }
+    return items;
+}
+
+std::optional<std::filesystem::path>
+vfs::trash_can::original_path(const trashinfo& info) const noexcept
+{
+    std::filesystem::path dest = info.path;
+    if (dest.is_relative())
+    {
+        if (is_home())
+        {
+            return std::nullopt;
+        }
+
+        dest = (topdir_ / dest).lexically_normal();
+
+        const auto relative = dest.lexically_relative(topdir_);
+        if (relative.empty() || *relative.begin() == "..")
+        { // infofile cannot escape mount root by using ".."
+            return std::nullopt;
+        }
+    }
+    if (!dest.has_filename())
+    {
+        return std::nullopt;
+    }
+    return dest;
 }
 
 ////////////////////////

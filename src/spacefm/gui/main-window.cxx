@@ -37,6 +37,7 @@
 #include "gui/dialog/preferences.hxx"
 #include "gui/dialog/task.hxx"
 #include "gui/dialog/text.hxx"
+#include "gui/dialog/trash.hxx"
 
 #include "logger.hxx"
 
@@ -116,6 +117,7 @@ gui::main_window::main_window(const Glib::RefPtr<Gtk::Application>& app,
     add_action("about", [this]() { on_open_about(); });
     add_action("bookmark_add", [this]() { on_bookmark_add(); });
     add_action("bookmark_manager", [this]() { on_open_bookmark_manager(); });
+    add_action("trash_manager", [this]() { on_open_trash_manager(); });
     add_action("task_manager", [this]() { on_open_task_manager(); });
     add_action("task_pane", [this]() { toggle_task_pane(); });
 
@@ -466,6 +468,12 @@ gui::main_window::on_fullscreen() noexcept
     {
         unfullscreen();
     }
+}
+
+void
+gui::main_window::on_open_trash_manager() noexcept
+{
+    Gtk::make_managed<gui::dialog::trash>(*this, task_manager_, settings_);
 }
 
 void

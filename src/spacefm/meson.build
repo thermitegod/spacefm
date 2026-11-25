@@ -38,6 +38,7 @@ sources = files(
     'gui/dialog/properties.cxx',
     'gui/dialog/task.cxx',
     'gui/dialog/text.cxx',
+    'gui/dialog/trash.cxx',
 
     'gui/dialog/media/audio-video-metadata.cxx',
     'gui/dialog/media/image-metadata.cxx',

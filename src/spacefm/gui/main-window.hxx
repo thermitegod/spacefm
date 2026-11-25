@@ -79,6 +79,7 @@ class main_window : public Gtk::ApplicationWindow
     void on_quit() noexcept;
     void on_set_title() noexcept;
     void on_fullscreen() noexcept;
+    void on_open_trash_manager() noexcept;
     void on_open_task_manager() noexcept;
     void on_open_keybindings() noexcept;
     void on_open_preferences() noexcept;

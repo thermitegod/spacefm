@@ -382,6 +382,11 @@ gui::dialog::preferences::init_dialog_tab() noexcept
     page->add_checkbox("Elapsed", settings_->dialog.task.columns.elapsed);
     page->add_checkbox("Speed", settings_->dialog.task.columns.speed);
     page->add_checkbox("Estimated Finish", settings_->dialog.task.columns.finish);
+
+    page->add_section("Trash");
+
+    page->add_checkbox("Confirm Delete", settings_->dialog.trash.confirm_delete);
+    page->add_checkbox("Confirm Restore", settings_->dialog.trash.confirm_restore);
 }
 
 void

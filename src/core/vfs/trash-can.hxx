@@ -56,6 +56,16 @@ struct trashinfo final
 [[nodiscard]] std::optional<trashinfo>
 trashinfo_read(const std::filesystem::path& infopath) noexcept;
 
+struct trash_item final
+{
+    std::filesystem::path original_filename;
+    std::filesystem::path original_path;
+
+    std::filesystem::path trash_path; // <trash>/files/<name>
+    std::filesystem::path info_path;  // <trash>/info/<name>
+    std::chrono::system_clock::time_point time;
+};
+
 class trash_can
 {
   private:
@@ -82,6 +92,23 @@ class trash_can
     [[nodiscard]] std::error_code move(const std::filesystem::path& path,
                                        const std::filesystem::path& target_filename) const noexcept;
     [[nodiscard]] bool is_trash_dir(const std::filesystem::path& path) const noexcept;
+
+    ///////////
+
+    [[nodiscard]] static std::vector<trash_can> all() noexcept;
+    [[nodiscard]] std::vector<trash_item> items() const noexcept;
+
+    [[nodiscard]] const std::filesystem::path&
+    topdir() const noexcept
+    {
+        return topdir_;
+    }
+
+    [[nodiscard]] const std::filesystem::path&
+    trash_path() const noexcept
+    {
+        return trash_path_;
+    }
 
   private:
     [[nodiscard]] std::optional<std::filesystem::path>

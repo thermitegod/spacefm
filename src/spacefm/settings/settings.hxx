@@ -315,6 +315,13 @@ struct settings_on_disk
             columns columns;
         };
         task task;
+
+        struct trash final
+        {
+            bool confirm_restore{true};
+            bool confirm_delete{true};
+        };
+        trash trash;
     };
     dialog dialog;
 

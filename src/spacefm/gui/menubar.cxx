@@ -56,6 +56,7 @@ gui::menubar::create_file() noexcept
 
     {
         auto section = Gio::Menu::create();
+        section->append("Trash Manager", "win.trash_manager");
         section->append("Task Manager", "win.task_manager");
 
         menu->append_section(section);
