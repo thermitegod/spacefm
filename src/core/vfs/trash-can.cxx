@@ -76,58 +76,127 @@ vfs::trash_can::create(const std::filesystem::path& path) noexcept
     return trash_can(mount_point, mount_point / std::format(".Trash-{}", ::getuid()));
 }
 
-bool
-vfs::trash_can::trash(const std::filesystem::path& path) noexcept
+std::error_code
+vfs::trash_can::trash(const std::filesystem::path& path) const noexcept
 {
-    const auto trash = create(path);
-    if (!trash)
+    if (is_trash_dir(path))
     {
-        return false;
+        return std::make_error_code(std::errc::operation_not_permitted);
     }
 
-    if (trash->is_trash_dir(path))
+    if (const auto ec = create_trash_dir())
     {
-        logger::warn<logger::vfs>("Refusing to trash a Trash Dir: {}", path);
-        return false;
+        return ec;
     }
 
-    if (const auto ec = trash->create_trash_dir())
+    const auto target_name = unique_filename(path);
+
+    if (const auto ec = create_trash_info(path, target_name))
     {
-        logger::error<logger::vfs>("Failed to create trash dir: {}", ec.message());
-        return false;
+        return ec;
     }
 
-    const auto target_name = trash->unique_filename(path);
-
-    if (const auto ec = trash->create_trash_info(path, target_name))
+    if (const auto ec = move(path, target_name))
     {
-        logger::error<logger::vfs>("Failed to write trash info file: {}", ec.message());
-        return false;
-    }
-
-    if (const auto ec = trash->move(path, target_name))
-    {
-        logger::error<logger::vfs>("Failed to trash file: {}", ec.message());
         std::error_code ec_ignore;
-        std::filesystem::remove(trash->info_path_ / target_name += ".trashinfo", ec_ignore);
-        return false;
+        std::filesystem::remove(info_file(target_name), ec_ignore);
+        return ec;
     }
-    return true;
+    return {};
+}
+
+std::error_code
+vfs::trash_can::restore(const std::filesystem::path& path) const noexcept
+{
+    std::error_code ec;
+
+    std::filesystem::path trashed_path = path;
+    if (path.extension() == ".trashinfo" &&
+        std::filesystem::equivalent(path.parent_path(), info_path_, ec))
+    {
+        trashed_path = files_path_ / path.stem();
+    }
+
+    if (!trashed_path.has_filename() ||
+        !std::filesystem::equivalent(trashed_path.parent_path(), files_path_, ec))
+    {
+        return std::make_error_code(std::errc::invalid_argument);
+    }
+
+    if (!std::filesystem::exists(std::filesystem::symlink_status(trashed_path, ec)))
+    {
+        return std::make_error_code(std::errc::no_such_file_or_directory);
+    }
+
+    const auto infofile = info_file(trashed_path.filename());
+    const auto info = trashinfo_read(infofile);
+    if (!info)
+    {
+        return std::make_error_code(std::errc::bad_message);
+    }
+
+    std::filesystem::path dest = info->path;
+    if (dest.is_relative())
+    {
+        if (is_home())
+        {
+            return std::make_error_code(std::errc::bad_message);
+        }
+
+        dest = (topdir_ / dest).lexically_normal();
+
+        const auto relative = dest.lexically_relative(topdir_);
+        if (relative.empty() || *relative.begin() == "..")
+        { // infofile cannot escape mount root by using ".."
+            return std::make_error_code(std::errc::bad_message);
+        }
+    }
+
+    if (!dest.has_filename())
+    {
+        return std::make_error_code(std::errc::bad_message);
+    }
+
+    std::filesystem::create_directories(dest.parent_path(), ec);
+    if (ec)
+    {
+        return ec;
+    }
+
+    if ((ec = vfs::utils::rename(trashed_path, dest, false)))
+    {
+        return ec;
+    }
+
+    std::error_code ignored;
+    std::filesystem::remove(infofile, ignored);
+
+    return {};
+}
+
+std::filesystem::path
+vfs::trash_can::info_file(const std::filesystem::path& target_filename) const noexcept
+{
+    return info_path_ / target_filename += ".trashinfo";
 }
 
 bool
-vfs::trash_can::restore(const std::filesystem::path& path) noexcept
+vfs::trash_can::empty() const noexcept
 {
-    (void)path;
-    // NOOP
-    return false;
-}
+    std::error_code ec;
 
-void
-vfs::trash_can::empty(const std::filesystem::path& path) noexcept
-{
-    (void)path;
-    // NOOP
+    if (!std::filesystem::is_directory(info_path_, ec) || ec)
+    {
+        return false;
+    }
+
+    const auto empty = std::filesystem::is_empty(info_path_, ec);
+    if (ec)
+    {
+        return false;
+    }
+
+    return empty;
 }
 
 std::filesystem::path
@@ -191,6 +260,60 @@ vfs::trash_can::is_trash_dir(const std::filesystem::path& path) const noexcept
 {
     const auto relative = path.lexically_relative(trash_path_);
     return !relative.empty() && *relative.begin() != "..";
+}
+
+////////////////////////
+
+std::error_code
+vfs::trash(const std::filesystem::path& path) noexcept
+{
+    const auto can = vfs::trash_can::create(path);
+    if (!can)
+    {
+        return can.error();
+    }
+    return can->trash(path);
+}
+
+std::error_code
+vfs::trash(std::span<const std::filesystem::path> paths) noexcept
+{
+    std::error_code ec{};
+    for (const auto& path : paths)
+    {
+        ec = vfs::trash(path);
+        if (ec)
+        {
+            return ec;
+        }
+    }
+    return ec;
+}
+
+std::error_code
+vfs::trash_restore(const std::filesystem::path& path) noexcept
+{
+    const auto can = vfs::trash_can::create(path);
+    if (!can)
+    {
+        return can.error();
+    }
+    return can->restore(path);
+}
+
+std::error_code
+vfs::trash_restore(std::span<const std::filesystem::path> paths) noexcept
+{
+    std::error_code ec{};
+    for (const auto& path : paths)
+    {
+        ec = vfs::trash_restore(path);
+        if (ec)
+        {
+            return ec;
+        }
+    }
+    return ec;
 }
 
 std::error_code

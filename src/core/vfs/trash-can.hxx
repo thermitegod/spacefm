@@ -39,14 +39,22 @@ namespace vfs
 //
 // https://specifications.freedesktop.org/trash/1.0/
 
+[[nodiscard]] std::error_code trash(const std::filesystem::path& path) noexcept;
+[[nodiscard]] std::error_code trash_restore(const std::filesystem::path& path) noexcept;
+
+[[nodiscard]] std::error_code trash(std::span<const std::filesystem::path> paths) noexcept;
+[[nodiscard]] std::error_code trash_restore(std::span<const std::filesystem::path> paths) noexcept;
+
 struct trashinfo final
 {
     std::filesystem::path path;
     std::chrono::system_clock::time_point time;
 };
 
-std::error_code trashinfo_write(const std::filesystem::path& path, const trashinfo& info) noexcept;
-std::optional<trashinfo> trashinfo_read(const std::filesystem::path& infopath) noexcept;
+[[nodiscard]] std::error_code trashinfo_write(const std::filesystem::path& path,
+                                              const trashinfo& info) noexcept;
+[[nodiscard]] std::optional<trashinfo>
+trashinfo_read(const std::filesystem::path& infopath) noexcept;
 
 class trash_can
 {
@@ -58,9 +66,10 @@ class trash_can
     [[nodiscard]] static std::expected<trash_can, std::error_code>
     create(const std::filesystem::path& path) noexcept;
 
-    [[nodiscard]] static bool trash(const std::filesystem::path& path) noexcept;
-    [[nodiscard]] static bool restore(const std::filesystem::path& path) noexcept;
-    static void empty(const std::filesystem::path& path) noexcept;
+    [[nodiscard]] std::error_code trash(const std::filesystem::path& path) const noexcept;
+    [[nodiscard]] std::error_code restore(const std::filesystem::path& infopath) const noexcept;
+
+    [[nodiscard]] bool empty() const noexcept;
 
     [[nodiscard]] bool is_home() const noexcept;
 
@@ -75,6 +84,12 @@ class trash_can
     [[nodiscard]] bool is_trash_dir(const std::filesystem::path& path) const noexcept;
 
   private:
+    [[nodiscard]] std::optional<std::filesystem::path>
+    original_path(const trashinfo& info) const noexcept;
+
+    [[nodiscard]] std::filesystem::path
+    info_file(const std::filesystem::path& target_filename) const noexcept;
+
     std::filesystem::path topdir_;
     std::filesystem::path trash_path_;
     std::filesystem::path files_path_;
