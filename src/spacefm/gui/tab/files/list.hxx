@@ -77,6 +77,7 @@ class list final : public Gtk::ColumnView, public files_base
 
     void on_background_click(std::int32_t n_press, double x, double y) noexcept;
 
+    bool over_drop_target(double x, double y) noexcept;
     Glib::RefPtr<Gdk::ContentProvider> on_drag_prepare(double x, double y) const noexcept;
     bool on_drag_data_received(const Glib::ValueBase& value, double x, double y) noexcept;
     Gdk::DragAction on_drag_motion(double, double) noexcept;

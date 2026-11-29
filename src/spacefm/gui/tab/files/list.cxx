@@ -57,6 +57,7 @@ gui::list::list(const config::list_state& state,
 
     drag_source_ = Gtk::DragSource::create();
     drag_source_->set_actions(Gdk::DragAction::COPY | Gdk::DragAction::MOVE);
+    drag_source_->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     drag_source_->signal_prepare().connect(sigc::mem_fun(*this, &list::on_drag_prepare), false);
     add_controller(drag_source_);
 
@@ -752,8 +753,7 @@ gui::list::on_background_click(std::int32_t n_press, double x, double y) noexcep
     }
 
     Gtk::Widget* target = pick(x, y);
-    if (target == this ||
-        (target && std::string_view(G_OBJECT_TYPE_NAME(target->gobj())) == "GtkColumnView"))
+    if (target == this || (target && target->get_css_name() == "listview"))
     {
         const auto selection = selection_model_->get_selection();
         if (!selection->is_empty())
@@ -763,6 +763,25 @@ gui::list::on_background_click(std::int32_t n_press, double x, double y) noexcep
     }
 
     grab_focus();
+}
+
+bool
+gui::list::over_drop_target(double x, double y) noexcept
+{
+    Gtk::Widget* current = pick(x, y);
+    while (current && current != this)
+    {
+        const auto controllers = current->observe_controllers();
+        for (const auto i : std::views::iota(0u, controllers->get_n_items()))
+        {
+            if (std::dynamic_pointer_cast<Gtk::DropTarget>(controllers->get_object(i)))
+            {
+                return true;
+            }
+        }
+        current = current->get_parent();
+    }
+    return false;
 }
 
 Glib::RefPtr<Gdk::ContentProvider>
@@ -793,9 +812,7 @@ gui::list::on_drag_prepare(double x, double y) const noexcept
 bool
 gui::list::on_drag_data_received(const Glib::ValueBase& value, double x, double y) noexcept
 {
-    Gtk::Widget* target = pick(x, y);
-    if (target && target != this &&
-        std::string_view(G_OBJECT_TYPE_NAME(target->gobj())) != "GtkColumnView")
+    if (!dir_ || over_drop_target(x, y))
     {
         return false;
     }
@@ -809,17 +826,25 @@ gui::list::on_drag_data_received(const Glib::ValueBase& value, double x, double 
     std::vector<std::filesystem::path> paths;
     for (const auto& file : files)
     {
-        // logger::debug<logger::gui>("DnD Source: {}", file->get_path());
-        paths.push_back(file->get_path());
+        const auto path = file->get_path();
+        if (!path.empty())
+        {
+            // logger::debug<logger::gui>("DnD Source: {}", file->get_path());
+            paths.emplace_back(path);
+        }
     }
     // logger::debug<logger::gui>("DnD Target: {}", dir_->path());
 
+    if (paths.empty())
+    {
+        return false;
+    }
+
     // TODO smart, move if on same fs, copy otherwise
-    auto task = vfs::move_task{
-        .sources = paths,
+    task_manager_->add(vfs::move_task{
+        .sources = std::move(paths),
         .destination = dir_->path(),
-    };
-    task_manager_->add(task);
+    });
 
     return true;
 }
@@ -827,25 +852,10 @@ gui::list::on_drag_data_received(const Glib::ValueBase& value, double x, double 
 Gdk::DragAction
 gui::list::on_drag_motion(double x, double y) noexcept
 {
-    Gtk::Widget* target = pick(x, y);
-    Gtk::Widget* current = target;
-    while (current && current != this)
+    if (over_drop_target(x, y))
     {
-        auto controllers = current->observe_controllers();
-        for (const auto i : std::views::iota(0u, g_list_model_get_n_items(controllers->gobj())))
-        {
-            auto* controller = GTK_EVENT_CONTROLLER(g_list_model_get_item(controllers->gobj(), i));
-            if (GTK_IS_DROP_TARGET(controller))
-            {
-                g_object_unref(controller);
-                return Gdk::DragAction::NONE;
-            }
-            g_object_unref(controller);
-        }
-        current = current->get_parent();
+        return Gdk::DragAction::NONE;
     }
-    // requires a unique preferred action
-    // return Gdk::DragAction::COPY | Gdk::DragAction::MOVE;
     return Gdk::DragAction::MOVE;
 }
 
