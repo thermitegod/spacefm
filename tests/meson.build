@@ -30,7 +30,8 @@ sources += files(
     'src/vfs/utils/utils.cxx',
     'src/vfs/utils/file-ops.cxx',
     'src/vfs/utils/permissions.cxx',
-
+    'src/vfs/utils/stopwatch/clock/manual.cxx',
+    'src/vfs/utils/stopwatch/stopwatch.cxx',
     # notify-cpp
     'src/notify-cpp/controller.cxx',
 )
