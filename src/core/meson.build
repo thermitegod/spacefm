@@ -106,7 +106,6 @@ vfs_sources = files(
     'vfs/volume/manager.cxx',
     'vfs/volume/volume.cxx',
 
-    # 'vfs/utils/editor.cxx', # TODO move to gui/utils
     'vfs/utils/icon.cxx',
     'vfs/utils/permissions.cxx',
     'vfs/utils/utils.cxx',
