@@ -109,6 +109,7 @@ vfs_sources = files(
     'vfs/utils/icon.cxx',
     'vfs/utils/permissions.cxx',
     'vfs/utils/utils.cxx',
+    'vfs/utils/wrappers.cxx',
 
     'vfs/thumbnails/create.cxx',
     'vfs/thumbnails/manager.cxx',
