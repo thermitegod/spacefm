@@ -25,11 +25,11 @@
 
 #include <cstring>
 
-#include <gexiv2/gexiv2.h>
-
 #include <gdkmm.h>
 #include <glibmm.h>
 #include <gtkmm.h>
+
+#include <gexiv2/gexiv2.h>
 
 #include <ztd/ztd.hxx>
 

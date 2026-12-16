@@ -18,9 +18,9 @@
 #include <filesystem>
 #include <system_error>
 
-#include <doctest/doctest.h>
-
 #include "vfs/utils/file-ops.hxx"
+
+#include <doctest/doctest.h>
 
 using namespace std::string_literals;
 

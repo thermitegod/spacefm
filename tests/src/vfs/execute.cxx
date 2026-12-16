@@ -18,11 +18,11 @@
 #include <filesystem>
 #include <string>
 
-#include <doctest/doctest.h>
-
 #include <ztd/ztd.hxx>
 
 #include "vfs/execute.hxx"
+
+#include <doctest/doctest.h>
 
 TEST_SUITE("vfs::execute")
 {

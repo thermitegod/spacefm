@@ -15,9 +15,9 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <doctest/doctest.h>
-
 #include "vfs/error.hxx"
+
+#include <doctest/doctest.h>
 
 TEST_SUITE("vfs::error_code")
 {

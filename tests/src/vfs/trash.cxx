@@ -19,11 +19,11 @@
 #include <filesystem>
 #include <fstream>
 
-#include <doctest/doctest.h>
-
 #include <glibmm.h>
 
 #include "vfs/trash-can.hxx"
+
+#include <doctest/doctest.h>
 
 TEST_SUITE("vfs::trash")
 {

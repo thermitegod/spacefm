@@ -18,11 +18,11 @@
 #include <filesystem>
 #include <vector>
 
-#include <doctest/doctest.h>
-
 #include "gui/tab/utils/history.hxx"
 
 #include "vfs/user-dirs.hxx"
+
+#include <doctest/doctest.h>
 
 TEST_SUITE("navigation/selection history")
 {

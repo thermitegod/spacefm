@@ -15,11 +15,11 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <doctest/doctest.h>
-
 #include "vfs/user-dirs.hxx"
 
 #include "vfs/utils/permissions.hxx"
+
+#include <doctest/doctest.h>
 
 TEST_SUITE("utils::permissions")
 {

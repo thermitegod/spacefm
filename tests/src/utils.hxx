@@ -20,11 +20,11 @@
 #include <filesystem>
 #include <string_view>
 
-#include <doctest/doctest.h>
-
 #include <ztd/ztd.hxx>
 
 #include "vfs/utils/file-ops.hxx"
+
+#include <doctest/doctest.h>
 
 inline void
 create_file(const std::filesystem::path& path, std::string_view content = "data") noexcept

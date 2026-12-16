@@ -18,8 +18,9 @@
 #include <string>
 #include <string_view>
 
-#include <fcntl.h>
 #include <sys/types.h>
+
+#include <fcntl.h>
 
 #include <ztd/ztd.hxx>
 

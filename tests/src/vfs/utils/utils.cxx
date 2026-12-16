@@ -17,9 +17,9 @@
 
 #include <filesystem>
 
-#include <doctest/doctest.h>
-
 #include "vfs/utils/utils.hxx"
+
+#include <doctest/doctest.h>
 
 #include "utils.hxx"
 

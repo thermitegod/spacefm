@@ -25,9 +25,9 @@
 #include <stop_token>
 #include <thread>
 
-#include <doctest/doctest.h>
-
 #include <ztd/ztd.hxx>
+
+#include <doctest/doctest.h>
 
 #include "notify-cpp/controller.hxx"
 #include "utils.hxx"

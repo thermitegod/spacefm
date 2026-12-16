@@ -24,9 +24,9 @@
 #include <string_view>
 #include <vector>
 
-#include <doctest/doctest.h>
-
 #include <ztd/ztd.hxx>
+
+#include <doctest/doctest.h>
 
 #include "natsort/natsort.hxx"
 

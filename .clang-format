@@ -149,44 +149,46 @@ IfMacros:
   - KJ_IF_MAYBE
 IncludeBlocks:   Regroup
 IncludeCategories:
-  # C
-  - Regex: '^<(cassert|csignal|cstdint|cmath|cstring|cstdlib|cctype|cerrno|cstddef)>'
-    Priority: 2
-  # STL
-  - Regex: '^<[^.]*>$'
+  # C++ headers
+  - Regex: '^<(algorithm|any|array|atomic|barrier|bit|bitset|charconv|chrono|codecvt|compare|complex|concepts|condition_variable|contracts|coroutine|debugging|deque|exception|execution|expected|filesystem|flat_map|flat_set|format|forward_list|fstream|functional|future|generator|hazard_pointer|hive|initializer_list|inout_ptr|iomanip|ios|iosfwd|iostream|istream|iterator|latch|limits|linalg|list|locale|map|mdspan|memory|memory_resource|meta|mutex|new|numbers|numeric|optional|ostream|out_ptr|print|queue|random|ranges|ratio|rcu|regex|scoped_allocator|semaphore|set|shared_mutex|simd|source_location|span|spanstream|sstream|stack|stacktrace|stdexcept|stdfloat|stop_token|streambuf|string|string_view|strstream|syncstream|system_error|text_encoding|thread|tuple|type_traits|typeindex|typeinfo|unordered_map|unordered_set|utility|valarray|variant|vector|version)>'
     Priority: 1
-  # GTK
-  - Regex: '^<(glibmm.h|gtkmm.h|gdkmm.h|giomm.h|glycin.h|glycin-gtk4.h|sigc\+\+/sigc\+\+\.h)>'
-    Priority: 10
-  # Third Party
-  - Regex: '^<(glaze/.*)>'
-    Priority: 11
-  - Regex: '^<(botan/.*)>'
-    Priority: 13
-  - Regex: '^<(CLI/.*)>'
-    Priority: 14
-  - Regex: '^<(spdlog/.*)>'
-    Priority: 15
-  - Regex: '^<(ztd/.*)>'
-    Priority: 16
-  # Misc system
-  - Regex: '^<.*>$'
+  # C compat headers
+  - Regex: '^<(cassert|ccomplex|cctype|cerrno|cfenv|cfloat|cinttypes|climits|clocale|cmath|csetjmp|csignal|cstdarg|cstddef|cstdint|cstdio|cstdlib|cstring|ctime|cuchar|cwchar|cwctype)>'
+    Priority: 2
+  # System headers
+  - Regex: '^<sys/.*>'
     Priority: 3
+  # Linux headers
+  - Regex: '^<linux/.*>'
+    Priority: 4
+  # POSIX / Linux headers
+  - Regex: '^<(aio|arpa/inet|dirent|dlfcn|fcntl|fnmatch|ftw|glob|grp|iconv|langinfo|libgen|net/if|netdb|netinet/in|netinet/tcp|nl_types|poll|pthread|pwd|sched|semaphore|spawn|strings|syslog|termios|time|ucontext|ulimit|unistd|utime|utmpx|wordexp)\.h>'
+    Priority: 5
+  # GTK
+  - Regex: '^<((gtkmm/.*)|(glibmm/.*)|(gdkmm/.*)|(giomm/.*)|glibmm.h|gtkmm.h|gdkmm.h|giomm.h|sigc\+\+/sigc\+\+\.h)>'
+    Priority: 10
+  - Regex: '^<(glycin|glycin-gtk4)\.h>'
+    Priority: 11
+  # Known Third Party
+  - Regex: '^<(libudev)\.h>'
+    Priority: 20
+  - Regex: '^<(gexiv2/.*)\.h>'
+    Priority: 21
+  - Regex: '^<(CLI/.*)>'
+    Priority: 22
+  - Regex: '^<(botan/.*)>'
+    Priority: 23
+  - Regex: '^<(glaze/.*)>'
+    Priority: 24
+  - Regex: '^<(spdlog/.*)>'
+    Priority: 25
+  - Regex: '^<(ztd/.*)>'
+    Priority: 30
   # Internal
-  - Regex: '^"commandline/.*"'
-    Priority: 50
-  - Regex: '^"socket/.*"'
-    Priority: 51
-  - Regex: '^"compat/.*"'
-    Priority: 52
-  - Regex: '^"datatypes/.*"'
-    Priority: 53
   - Regex: '^"utils/.*"'
     Priority: 54
   - Regex: '^"settings/.*"'
     Priority: 55
-  - Regex: '^"xset/.*"'
-    Priority: 56
   - Regex: '^"gui/action/.*"'
     Priority: 61
   - Regex: '^"gui/view/.*"'
@@ -207,8 +209,14 @@ IncludeCategories:
     Priority: 71
   - Regex: '^"vfs/.*"'
     Priority: 70
-  - Regex: '.*' # everything else
-    Priority: 100
+  # Tests
+  - Regex: '^<(doctest/.*)>'
+    Priority: 500
+  - Regex: '^<(catch2/.*)>'
+    Priority: 500
+  # everything else
+  - Regex: '.*'
+    Priority: 1000
 IncludeIsMainRegex: 'x' # using a 'bad' regex will disable this feature
 IncludeIsMainSourceRegex: ''
 IndentAccessModifiers: false
