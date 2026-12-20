@@ -89,7 +89,12 @@ vfs::trash_can::trash(const std::filesystem::path& path) const noexcept
         return ec;
     }
 
-    const auto target_name = unique_filename(path);
+    const auto unique = vfs::utils::unique_path(files_path_, path.filename(), "_");
+    if (!unique)
+    {
+        return unique.error();
+    }
+    auto target_name = unique->filename();
 
     if (const auto ec = create_trash_info(path, target_name))
     {
@@ -187,12 +192,6 @@ vfs::trash_can::empty() const noexcept
     }
 
     return empty;
-}
-
-std::filesystem::path
-vfs::trash_can::unique_filename(const std::filesystem::path& path) const noexcept
-{
-    return vfs::utils::unique_path(files_path_, path.filename(), "_").filename();
 }
 
 std::error_code

@@ -66,7 +66,17 @@ gui::dialog::create::create(Gtk::ApplicationWindow& parent, const std::filesyste
     }
     else
     {
-        full_path_ = vfs::utils::unique_path(cwd, "new");
+        const auto unique = vfs::utils::unique_path(cwd, "new");
+        if (unique)
+        {
+            full_path_ = *unique;
+        }
+        else
+        {
+            // this will force the user to choose a new name
+            full_path_ = cwd / "new";
+        }
+
         new_path_ = full_path_;
         is_dir_ = false; // is_dir is dynamic for create
         is_link_ = false;

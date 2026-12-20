@@ -44,8 +44,14 @@ gui::utils::write_texture_to_disk(const Glib::RefPtr<Gdk::Texture>& texture,
             return;
         }
 
-        const auto unique_path = vfs::utils::unique_path(destination, "Pasted Image.png", " ");
-        auto file = Gio::File::create_for_path(unique_path);
+        const auto unique = vfs::utils::unique_path(destination, "Pasted Image.png", " ");
+        if (!unique)
+        {
+            // TODO report an error
+            return;
+        }
+
+        auto file = Gio::File::create_for_path(*unique);
 
         file->create_file_async(
             [file, bytes](const Glib::RefPtr<Gio::AsyncResult>& result)

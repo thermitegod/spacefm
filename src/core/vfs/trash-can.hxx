@@ -83,8 +83,6 @@ class trash_can
 
     [[nodiscard]] bool is_home() const noexcept;
 
-    [[nodiscard]] std::filesystem::path
-    unique_filename(const std::filesystem::path& path) const noexcept;
     [[nodiscard]] std::error_code create_trash_dir() const noexcept;
     [[nodiscard]] std::error_code
     create_trash_info(const std::filesystem::path& path,

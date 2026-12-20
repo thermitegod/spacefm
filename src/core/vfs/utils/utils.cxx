@@ -20,7 +20,7 @@
 #include <string>
 #include <string_view>
 
-#include <cassert>
+#include <cstdint>
 
 #include <ztd/ztd.hxx>
 
@@ -69,22 +69,51 @@ vfs::utils::filename_stem_and_extension(const std::filesystem::path& filename) n
     return {f, ""};
 }
 
-std::filesystem::path
+std::expected<std::filesystem::path, std::error_code>
 vfs::utils::unique_path(const std::filesystem::path& path, const std::filesystem::path& filename,
-                        std::string_view tag) noexcept
+                        std::string_view tag, std::uint64_t max_attempts) noexcept
 {
-    assert(!path.empty());
-    assert(!filename.empty());
+    if (path.empty() || filename.empty())
+    {
+        return std::unexpected(std::make_error_code(std::errc::invalid_argument));
+    }
+
+    const auto exists =
+        [](const std::filesystem::path& p) noexcept -> std::expected<bool, std::error_code>
+    {
+        std::error_code ec;
+        const auto status = std::filesystem::symlink_status(p, ec);
+        if (std::filesystem::status_known(status))
+        {
+            return std::filesystem::exists(status);
+        }
+        return std::unexpected(ec ? ec : std::make_error_code(std::errc::io_error));
+    };
 
     const auto [stem, extension] = filename_stem_and_extension(filename);
 
-    u32 n = 1;
-    auto unique_path = path / std::format("{}{}", stem, extension);
-    while (std::filesystem::exists(unique_path))
-    { // need to see broken symlinks
-        unique_path = path / std::format("{}{}{}{}", stem, tag, n, extension);
-        n += 1;
+    for (const auto n : std::views::iota(0u, max_attempts))
+    {
+        const auto candidate = (n == 0) ? path / std::format("{}{}", stem, extension)
+                                        : path / std::format("{}{}{}{}", stem, tag, n, extension);
+
+        const auto taken = exists(candidate);
+        if (!taken)
+        {
+            return std::unexpected(taken.error());
+        }
+        if (!*taken)
+        {
+            return candidate;
+        }
     }
 
-    return unique_path;
+    return std::unexpected(std::make_error_code(std::errc::file_exists));
+}
+
+std::expected<std::filesystem::path, std::error_code>
+vfs::utils::unique_path(const std::filesystem::path& path, const std::filesystem::path& filename,
+                        std::uint64_t max_attempts) noexcept
+{
+    return unique_path(path, filename, "", max_attempts);
 }
