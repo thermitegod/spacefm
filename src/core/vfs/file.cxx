@@ -15,6 +15,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <memory>
@@ -52,6 +53,20 @@ std::unordered_map<std::uint32_t, std::string> passwd_cache;
 
 std::shared_mutex group_cache_mutex;
 std::unordered_map<std::uint32_t, std::string> group_cache;
+
+[[nodiscard]] std::string
+local_time(const std::chrono::system_clock::time_point t) noexcept
+{
+    const auto secs = std::chrono::floor<std::chrono::seconds>(t);
+    try
+    {
+        return std::format("{:%F %T}", std::chrono::zoned_time{std::chrono::current_zone(), secs});
+    }
+    catch (...)
+    {
+        return std::format("{:%F %T}", secs);
+    }
+}
 } // namespace
 
 [[nodiscard]] static std::string_view
@@ -286,25 +301,25 @@ vfs::file::display_group() const noexcept
 std::string
 vfs::file::display_atime() const noexcept
 {
-    return std::format("{}", std::chrono::floor<std::chrono::seconds>(atime()));
+    return local_time(atime());
 }
 
 std::string
 vfs::file::display_btime() const noexcept
 {
-    return std::format("{}", std::chrono::floor<std::chrono::seconds>(btime()));
+    return local_time(btime());
 }
 
 std::string
 vfs::file::display_ctime() const noexcept
 {
-    return std::format("{}", std::chrono::floor<std::chrono::seconds>(ctime()));
+    return local_time(ctime());
 }
 
 std::string
 vfs::file::display_mtime() const noexcept
 {
-    return std::format("{}", std::chrono::floor<std::chrono::seconds>(mtime()));
+    return local_time(mtime());
 }
 
 std::chrono::system_clock::time_point
