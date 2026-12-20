@@ -403,7 +403,7 @@ vfs::file::is_character_file() const noexcept
 bool
 vfs::file::is_other() const noexcept
 {
-    return (!is_directory() && !is_regular_file() && !is_symlink());
+    return is_socket() || is_fifo() || is_block_file() || is_character_file();
 }
 
 std::filesystem::perms
