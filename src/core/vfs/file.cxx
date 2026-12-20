@@ -43,6 +43,7 @@
 #include "vfs/utils/icon.hxx"
 #include "vfs/utils/permissions.hxx"
 #include "vfs/utils/utils.hxx"
+#include "vfs/utils/wrappers.hxx"
 
 #include "logger.hxx"
 
@@ -421,24 +422,19 @@ vfs::file::has_permissions(const std::filesystem::perms& mask) const noexcept
 bool
 vfs::file::is_readable() const noexcept
 {
-    return has_permissions(std::filesystem::perms::owner_read | std::filesystem::perms::group_read |
-                           std::filesystem::perms::others_read);
+    return utils::is_readable(path_);
 }
 
 bool
 vfs::file::is_writable() const noexcept
 {
-    return has_permissions(std::filesystem::perms::owner_write |
-                           std::filesystem::perms::group_write |
-                           std::filesystem::perms::others_write);
+    return utils::is_writable(path_);
 }
 
 bool
 vfs::file::is_executable() const noexcept
 {
-    return mime_type()->is_executable() &&
-           has_permissions(std::filesystem::perms::owner_exec | std::filesystem::perms::group_exec |
-                           std::filesystem::perms::others_exec);
+    return utils::is_executable(path_);
 }
 
 bool
