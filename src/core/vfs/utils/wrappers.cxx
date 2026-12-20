@@ -88,3 +88,38 @@ vfs::utils::rename(const std::filesystem::path& from, const std::filesystem::pat
     }
     return {errno, std::generic_category()};
 }
+
+std::error_code
+vfs::utils::access(const std::filesystem::path& path, const access_mode mode,
+                   const symlink_mode symlink) noexcept
+{
+    int flags = 0;
+    if (symlink == symlink_mode::no_follow)
+    {
+        flags |= AT_SYMLINK_NOFOLLOW;
+    }
+
+    if (::faccessat(AT_FDCWD, path.c_str(), std::to_underlying(mode), AT_EACCESS | flags) == 0)
+    {
+        return {};
+    }
+    return {errno, std::generic_category()};
+}
+
+bool
+vfs::utils::is_readable(const std::filesystem::path& path, const symlink_mode symlink) noexcept
+{
+    return !access(path, access_mode::read, symlink);
+}
+
+bool
+vfs::utils::is_writable(const std::filesystem::path& path, const symlink_mode symlink) noexcept
+{
+    return !access(path, access_mode::write, symlink);
+}
+
+bool
+vfs::utils::is_executable(const std::filesystem::path& path, const symlink_mode symlink) noexcept
+{
+    return !access(path, access_mode::execute, symlink);
+}

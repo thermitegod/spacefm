@@ -18,10 +18,13 @@
 #include <expected>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 
 #include <cstdint>
 
 #include <sys/types.h>
+
+#include <unistd.h>
 
 namespace vfs
 {
@@ -30,6 +33,20 @@ enum class symlink_mode : std::uint8_t
     follow,
     no_follow,
 };
+
+enum class access_mode : std::uint8_t
+{
+    exists = F_OK,
+    read = R_OK,
+    write = W_OK,
+    execute = X_OK,
+};
+
+[[nodiscard]] constexpr access_mode
+operator|(const access_mode lhs, const access_mode rhs) noexcept
+{
+    return static_cast<access_mode>(std::to_underlying(lhs) | std::to_underlying(rhs));
+}
 
 namespace utils
 {
@@ -46,5 +63,15 @@ mount_id(const std::filesystem::path& path,
                                      gid_t gid) noexcept;
 [[nodiscard]] std::error_code rename(const std::filesystem::path& from,
                                      const std::filesystem::path& to, bool replace) noexcept;
+[[nodiscard]] std::error_code access(const std::filesystem::path& path,
+                                     const access_mode mode = access_mode::exists,
+                                     const symlink_mode symlink = symlink_mode::follow) noexcept;
+
+[[nodiscard]] bool is_readable(const std::filesystem::path& path,
+                               const symlink_mode symlink = symlink_mode::follow) noexcept;
+[[nodiscard]] bool is_writable(const std::filesystem::path& path,
+                               const symlink_mode symlink = symlink_mode::follow) noexcept;
+[[nodiscard]] bool is_executable(const std::filesystem::path& path,
+                                 const symlink_mode symlink = symlink_mode::follow) noexcept;
 } // namespace utils
 } // namespace vfs
