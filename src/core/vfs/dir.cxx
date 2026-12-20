@@ -127,6 +127,7 @@ vfs::dir::load() noexcept
         return;
     }
     initialized_ = true;
+    load_running_ = true;
 
     notifier_thread_ = std::jthread([this](std::stop_token stoken) { notifier_.run(stoken); });
     pthread_setname_np(notifier_thread_.native_handle(), "notifier");
@@ -229,7 +230,6 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
 
     std::scoped_lock lock(loader_mutex_);
 
-    load_running_ = true;
     xhidden_count_ = 0;
 
     // load this dirs .hidden file
@@ -242,6 +242,7 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
     {
         if (stoken.stop_requested())
         {
+            load_running_ = false;
             return;
         }
 
@@ -276,14 +277,13 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
 void
 vfs::dir::refresh() noexcept
 {
-    if (!load_running_)
+    if (!initialized_ || load_running_.exchange(true))
     {
-        loader_thread_.request_stop();
-        loader_thread_.join();
-
-        loader_thread_ = std::jthread([this](std::stop_token stoken) { refresh_thread(stoken); });
-        pthread_setname_np(loader_thread_.native_handle(), "loader");
+        return;
     }
+
+    loader_thread_ = std::jthread([this](std::stop_token stoken) { refresh_thread(stoken); });
+    pthread_setname_np(loader_thread_.native_handle(), "loader");
 }
 
 void
@@ -291,7 +291,6 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
 {
     std::scoped_lock lock(loader_mutex_);
 
-    load_running_ = true;
     xhidden_count_ = 0;
 
     // reload this dirs .hidden file
@@ -301,7 +300,8 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
     {
         if (stoken.stop_requested())
         {
-            break;
+            load_running_ = false;
+            return;
         }
 
         // Check if new files are hidden
@@ -330,7 +330,8 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
         {
             if (stoken.stop_requested())
             {
-                break;
+                load_running_ = false;
+                return;
             }
 
             // Check if existing files have been hidden
@@ -476,7 +477,7 @@ vfs::dir::is_loading() const noexcept
 bool
 vfs::dir::is_loaded() const noexcept
 {
-    return !load_running_;
+    return initialized_ && !load_running_;
 }
 
 bool

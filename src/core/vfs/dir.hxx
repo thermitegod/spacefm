@@ -112,7 +112,7 @@ class dir : public std::enable_shared_from_this<dir>
     mutable std::shared_mutex files_mutex_;
 
     std::mutex loader_mutex_;
-    bool initialized_ = false;
+    std::atomic<bool> initialized_{false};
 
     vfs::thumbnail::manager thumbnail_manager_;
     std::unordered_set<vfs::thumbnail::thumbnail_size> thumbnail_sizes_;
@@ -120,9 +120,9 @@ class dir : public std::enable_shared_from_this<dir>
     notify::controller notifier_;
 
     bool enable_thumbnails_{true};
-    bool avoid_changes_{false}; // disable file events, for nfs mount locations.
-    bool load_running_{false};  // is dir loaded, initial load or refresh
-    u64 xhidden_count_;         // filenames starting with '.' and user hidden files
+    bool avoid_changes_{false};             // disable file events, for nfs mount locations.
+    std::atomic<bool> load_running_{false}; // initial load or refresh in progress
+    u64 xhidden_count_{0};                  // user hidden files
 
     // batch handling for file events
     void notify_file_change() noexcept;
