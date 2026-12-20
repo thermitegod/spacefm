@@ -111,16 +111,13 @@ class dir : public std::enable_shared_from_this<dir>
     std::vector<std::shared_ptr<vfs::file>> files_;
     mutable std::shared_mutex files_mutex_;
 
-    std::jthread loader_thread_;
     std::mutex loader_mutex_;
     bool initialized_ = false;
 
     vfs::thumbnail::manager thumbnail_manager_;
-    std::jthread thumbnail_manager_thread_;
     std::unordered_set<vfs::thumbnail::thumbnail_size> thumbnail_sizes_;
 
     notify::controller notifier_;
-    std::jthread notifier_thread_;
 
     bool enable_thumbnails_{true};
     bool avoid_changes_{false}; // disable file events, for nfs mount locations.
@@ -208,5 +205,10 @@ class dir : public std::enable_shared_from_this<dir>
     sigc::signal<void()> signal_directory_refresh_;
     sigc::signal<void(const std::shared_ptr<vfs::file>&)> signal_thumbnail_loaded_;
     sigc::signal<void()> signal_directory_deleted_;
+
+    // threads last
+    std::jthread loader_thread_;
+    std::jthread notifier_thread_;
+    std::jthread thumbnail_manager_thread_;
 };
 } // namespace vfs

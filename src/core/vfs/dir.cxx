@@ -84,13 +84,8 @@ vfs::dir::~dir() noexcept
     // logger::debug<logger::vfs>("vfs::dir::~dir({})  {}", logger::utils::ptr(this), path_);
 
     thumbnail_manager_thread_.request_stop();
-    thumbnail_manager_thread_.join();
-
     notifier_thread_.request_stop();
-    notifier_thread_.join();
-
     loader_thread_.request_stop();
-    loader_thread_.join();
 }
 
 std::shared_ptr<vfs::dir>
