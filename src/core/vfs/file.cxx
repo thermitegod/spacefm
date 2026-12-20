@@ -358,11 +358,8 @@ vfs::file::is_directory() const noexcept
     if (stat_.is_symlink())
     {
         std::error_code ec;
-        const auto symlink_path = std::filesystem::read_symlink(path_, ec);
-        if (!ec)
-        {
-            return std::filesystem::is_directory(symlink_path);
-        }
+        const bool result = std::filesystem::is_directory(path_, ec);
+        return !ec && result;
     }
     return stat_.is_directory();
 }
