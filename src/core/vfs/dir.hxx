@@ -25,6 +25,7 @@
 #include <span>
 #include <stop_token>
 #include <thread>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -109,8 +110,8 @@ class dir : public std::enable_shared_from_this<dir>
 
     std::filesystem::path path_;
 
-    std::vector<std::shared_ptr<vfs::file>> files_;
     mutable std::shared_mutex files_mutex_;
+    std::unordered_map<std::filesystem::path, std::shared_ptr<vfs::file>> files_;
 
     std::mutex loader_mutex_;
     std::atomic<bool> initialized_{false};

@@ -20,6 +20,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <stop_token>
 #include <unordered_set>
 #include <vector>
@@ -150,7 +151,7 @@ std::vector<std::shared_ptr<vfs::file>>
 vfs::dir::files() const noexcept
 {
     std::shared_lock lock(files_mutex_);
-    return files_;
+    return files_ | std::views::values | std::ranges::to<std::vector>();
 }
 
 bool
@@ -235,10 +236,9 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
     // load this dirs .hidden file
     load_user_hidden_files();
 
-    std::vector<std::shared_ptr<vfs::file>> files;
-    files.reserve(4096);
+    std::unordered_map<std::filesystem::path, std::shared_ptr<vfs::file>> files;
 
-    for (const auto& dfile : std::filesystem::directory_iterator(path_))
+    for (const auto& entry : std::filesystem::directory_iterator(path_))
     {
         if (stoken.stop_requested())
         {
@@ -246,16 +246,16 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
             return;
         }
 
-        if (is_file_user_hidden(dfile.path()))
+        if (is_file_user_hidden(entry.path()))
         {
             xhidden_count_ += 1;
             continue;
         }
 
-        auto file = vfs::file::create(dfile.path());
+        auto file = vfs::file::create(entry.path());
         if (file)
         {
-            files.push_back(file);
+            files.emplace(entry.path().filename(), file);
 
             for (const auto size : thumbnail_sizes_)
             {
@@ -304,7 +304,7 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
     // reload this dirs .hidden file
     load_user_hidden_files();
 
-    for (const auto& dfile : std::filesystem::directory_iterator(path_))
+    for (const auto& entry : std::filesystem::directory_iterator(path_))
     {
         if (stoken.stop_requested())
         {
@@ -313,13 +313,13 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
         }
 
         // Check if new files are hidden
-        if (is_file_user_hidden(dfile.path()))
+        if (is_file_user_hidden(entry.path()))
         {
             xhidden_count_ += 1;
             continue;
         }
 
-        const auto filename = dfile.path().filename();
+        const auto filename = entry.path().filename();
         bool exists = false;
         {
             std::shared_lock lock(files_mutex_);
@@ -334,7 +334,7 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
     std::vector<std::filesystem::path> hidden_files;
     {
         std::shared_lock files_lock(files_mutex_);
-        for (const auto& file : files_)
+        for (const auto& file : files_ | std::views::values)
         {
             if (stoken.stop_requested())
             {
@@ -370,10 +370,8 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
 std::shared_ptr<vfs::file>
 vfs::dir::find_file(const std::filesystem::path& filename) const noexcept
 {
-    const auto it =
-        std::ranges::find_if(files_,
-                             [&filename](const auto& file) { return file->name() == filename; });
-    return (it != files_.cend()) ? *it : nullptr;
+    const auto it = files_.find(filename);
+    return (it != files_.cend()) ? it->second : nullptr;
 }
 
 bool
@@ -446,7 +444,7 @@ vfs::dir::load_thumbnails(const std::int32_t size) noexcept
 
     std::shared_lock lock(files_mutex_);
     const auto thumbnail_size = vfs::thumbnail::get_spec_size(size);
-    for (const auto& file : files_)
+    for (const auto& file : files_ | std::views::values)
     {
         load_thumbnail(file, thumbnail_size);
     }
@@ -469,7 +467,7 @@ vfs::dir::unload_thumbnails(const std::int32_t size) noexcept
     (void)size;
 #if 0 // TODO
     std::shared_lock lock(files_mutex_);
-    for (const auto& file : files_)
+    for (const auto& file : files_ | std::views::values)
     {
         file->unload_thumbnail(size);
     }
@@ -548,11 +546,9 @@ vfs::dir::update_deleted_files() noexcept
         std::unique_lock files_lock(files_mutex_);
         for (const auto& filename : deleted)
         {
-            auto file = find_file(filename);
-            if (file)
+            if (auto node = files_.extract(filename))
             {
-                std::erase_if(files_, [&](const auto& f) { return f == file; });
-                deleted_files.push_back(file);
+                deleted_files.push_back(std::move(node.mapped()));
             }
         }
     }
@@ -638,7 +634,7 @@ vfs::dir::update_created_files() noexcept
                 auto file = vfs::file::create(path);
                 if (file)
                 {
-                    files_.push_back(file);
+                    files_.emplace(filename, file);
                     created_files.push_back(file);
 
                     for (const auto size : thumbnail_sizes_)
