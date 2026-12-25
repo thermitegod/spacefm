@@ -149,8 +149,6 @@ vfs::file::file(const std::filesystem::path& path, ztd::statx stat) noexcept
     // special case for name_, using std::filesystem::path::filename() on
     // the root directory returns an empty string. that causes subtle bugs
     // so hard code "/" as the value for root.
-
-    is_hidden_ = name_.starts_with('.');
 }
 
 vfs::file::~file() noexcept
@@ -440,7 +438,7 @@ vfs::file::is_executable() const noexcept
 bool
 vfs::file::is_hidden() const noexcept
 {
-    return is_hidden_;
+    return name_.starts_with('.');
 }
 
 bool

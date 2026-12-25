@@ -94,6 +94,7 @@ vfs_sources = files(
     'vfs/dir.cxx',
     'vfs/error.cxx',
     'vfs/file.cxx',
+    'vfs/hidden.cxx',
     'vfs/mime-action.cxx',
     'vfs/mime-type.cxx',
     'vfs/terminals.cxx',

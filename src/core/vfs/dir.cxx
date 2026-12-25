@@ -34,6 +34,7 @@
 
 #include "vfs/dir.hxx"
 #include "vfs/file.hxx"
+#include "vfs/hidden.hxx"
 
 #include "vfs/thumbnails/manager.hxx"
 #include "vfs/thumbnails/utils.hxx"
@@ -48,6 +49,7 @@ ztd::smart_cache<std::filesystem::path, vfs::dir> dir_smart_cache;
 
 vfs::dir::dir(const std::filesystem::path& path) noexcept
     : path_(path),
+      user_hidden_(path_),
       notifier_(path_, {
                            notify::event::create,
                            notify::event::moved_to,
@@ -160,10 +162,18 @@ vfs::dir::avoid_changes() const noexcept
     return avoid_changes_;
 }
 
-u64
+std::uint64_t
 vfs::dir::hidden_files() const noexcept
 {
-    return xhidden_count_;
+    std::uint64_t hidden_count{0};
+    for (const auto& file : files_ | std::views::values)
+    {
+        if (file->is_hidden())
+        {
+            hidden_count += 1;
+        }
+    }
+    return hidden_count + user_hidden_.size();
 }
 
 void
@@ -174,67 +184,14 @@ vfs::dir::update_avoid_changes() noexcept
 }
 
 void
-vfs::dir::load_user_hidden_files() noexcept
-{
-    const auto hidden_path = path_ / ".hidden";
-
-    if (!std::filesystem::is_regular_file(hidden_path))
-    {
-        user_hidden_files_ = std::nullopt;
-        return;
-    }
-
-    const auto buffer = vfs::utils::read_file(hidden_path);
-    if (!buffer)
-    {
-        logger::error<logger::vfs>("Failed to read .hidden file: {} {}",
-                                   hidden_path,
-                                   buffer.error().message());
-        user_hidden_files_ = std::nullopt;
-        return;
-    }
-
-    std::unordered_set<std::filesystem::path> hidden;
-    for (const std::filesystem::path file : ztd::split(*buffer, "\n"))
-    {
-        if (file.is_absolute())
-        {
-            logger::warn<logger::vfs>("Absolute path ignored in {}", hidden_path);
-            continue;
-        }
-
-        hidden.insert(file.filename());
-    }
-
-    user_hidden_files_ = std::move(hidden);
-}
-
-bool
-vfs::dir::is_file_user_hidden(const std::filesystem::path& path) const noexcept
-{
-    if (!user_hidden_files_)
-    {
-        return false;
-    }
-
-    const auto filename = path.filename();
-
-    return std::ranges::any_of(*user_hidden_files_,
-                               [&filename](const auto& hide_filename)
-                               { return filename == hide_filename; });
-}
-
-void
 vfs::dir::load_thread(std::stop_token stoken) noexcept
 {
     // logger::debug<logger::vfs>("vfs::dir::load_thread({})   {}", logger::utils::ptr(this), path_);
 
     std::scoped_lock lock(loader_mutex_);
 
-    xhidden_count_ = 0;
-
     // load this dirs .hidden file
-    load_user_hidden_files();
+    user_hidden_.reload();
 
     std::unordered_map<std::filesystem::path, std::shared_ptr<vfs::file>> files;
 
@@ -246,9 +203,8 @@ vfs::dir::load_thread(std::stop_token stoken) noexcept
             return;
         }
 
-        if (is_file_user_hidden(entry.path()))
+        if (user_hidden_.contains(entry.path()))
         {
-            xhidden_count_ += 1;
             continue;
         }
 
@@ -299,10 +255,7 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
 {
     std::scoped_lock lock(loader_mutex_);
 
-    xhidden_count_ = 0;
-
-    // reload this dirs .hidden file
-    load_user_hidden_files();
+    user_hidden_.reload();
 
     for (const auto& entry : std::filesystem::directory_iterator(path_))
     {
@@ -313,9 +266,8 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
         }
 
         // Check if new files are hidden
-        if (is_file_user_hidden(entry.path()))
+        if (user_hidden_.contains(entry.path()))
         {
-            xhidden_count_ += 1;
             continue;
         }
 
@@ -343,10 +295,9 @@ vfs::dir::refresh_thread(std::stop_token stoken) noexcept
             }
 
             // Check if existing files have been hidden
-            if (is_file_user_hidden(file->path()))
+            if (user_hidden_.contains(file->path()))
             {
                 hidden_files.push_back(file->path());
-                xhidden_count_ += 1;
                 continue;
             }
 
@@ -377,49 +328,27 @@ vfs::dir::find_file(const std::filesystem::path& filename) const noexcept
 bool
 vfs::dir::add_hidden(const std::shared_ptr<vfs::file>& file) noexcept
 {
-    if (!user_hidden_files_)
-    {
-        user_hidden_files_ = std::unordered_set<std::filesystem::path>{};
-    }
-
-    user_hidden_files_->insert(file->name().data());
-
-    return write_hidden();
+    return add_hidden(std::span{&file, 1});
 }
 
 bool
 vfs::dir::add_hidden(std::span<const std::shared_ptr<vfs::file>> files) noexcept
 {
-    if (!user_hidden_files_)
+    if (!user_hidden_.add(files))
     {
-        user_hidden_files_ = std::unordered_set<std::filesystem::path>{};
+        return false;
     }
 
-    for (const auto& file : files)
     {
-        user_hidden_files_->insert(file->name().data());
+        std::scoped_lock lock(events_.deleted_mutex);
+        for (const auto& file : files)
+        {
+            events_.deleted.insert(file->path().filename());
+        }
     }
+    notify_file_change();
 
-    return write_hidden();
-}
-
-bool
-vfs::dir::write_hidden() const noexcept
-{
-    if (!user_hidden_files_)
-    {
-        logger::debug<logger::vfs>("Trying to write an empty .hidden file");
-        return true;
-    }
-
-    std::string text;
-    for (const auto& path : *user_hidden_files_)
-    {
-        text += path;
-        text += '\n';
-    }
-
-    return vfs::utils::write_file(path_ / ".hidden", text) == vfs::error_code::none;
+    return true;
 }
 
 void
@@ -623,9 +552,8 @@ vfs::dir::update_created_files() noexcept
                 continue;
             }
 
-            if (is_file_user_hidden(filename))
+            if (user_hidden_.contains(filename))
             {
-                xhidden_count_ += 1;
                 continue;
             }
 

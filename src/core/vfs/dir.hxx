@@ -36,6 +36,7 @@
 #include <ztd/ztd.hxx>
 
 #include "vfs/file.hxx"
+#include "vfs/hidden.hxx"
 
 #include "vfs/thumbnails/manager.hxx"
 #include "vfs/thumbnails/utils.hxx"
@@ -66,7 +67,7 @@ class dir : public std::enable_shared_from_this<dir>
 
     void refresh() noexcept;
 
-    [[nodiscard]] u64 hidden_files() const noexcept;
+    [[nodiscard]] std::uint64_t hidden_files() const noexcept;
 
     [[nodiscard]] bool avoid_changes() const noexcept;
     void update_avoid_changes() noexcept;
@@ -93,12 +94,6 @@ class dir : public std::enable_shared_from_this<dir>
     [[nodiscard]] std::shared_ptr<vfs::file>
     find_file(const std::filesystem::path& filename) const noexcept;
 
-    // dir .hidden file
-    [[nodiscard]] bool write_hidden() const noexcept;
-    void load_user_hidden_files() noexcept;
-    [[nodiscard]] bool is_file_user_hidden(const std::filesystem::path& path) const noexcept;
-    std::optional<std::unordered_set<std::filesystem::path>> user_hidden_files_{std::nullopt};
-
     void load_thumbnail(const std::shared_ptr<vfs::file>& file,
                         const vfs::thumbnail::thumbnail_size size) noexcept;
 
@@ -109,6 +104,8 @@ class dir : public std::enable_shared_from_this<dir>
     void on_self_deleted(const std::filesystem::path& path) noexcept;
 
     std::filesystem::path path_;
+
+    vfs::hidden user_hidden_;
 
     mutable std::shared_mutex files_mutex_;
     std::unordered_map<std::filesystem::path, std::shared_ptr<vfs::file>> files_;
@@ -124,7 +121,6 @@ class dir : public std::enable_shared_from_this<dir>
     bool enable_thumbnails_{true};
     bool avoid_changes_{false};             // disable file events, for nfs mount locations.
     std::atomic<bool> load_running_{false}; // initial load or refresh in progress
-    u64 xhidden_count_{0};                  // user hidden files
 
     // batch handling for file events
     void notify_file_change() noexcept;

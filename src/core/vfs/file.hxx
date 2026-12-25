@@ -132,7 +132,6 @@ class file
     std::shared_ptr<vfs::mime_type> mime_type_;
 
     bool is_special_desktop_entry_{false}; // is a .desktop file
-    bool is_hidden_{false};                // if the filename starts with '.'
 
     struct thumbnail_data final
     {
