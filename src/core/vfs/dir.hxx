@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -130,8 +131,7 @@ class dir : public std::enable_shared_from_this<dir>
     void update_created_files() noexcept;
     void update_changed_files() noexcept;
     void update_deleted_files() noexcept;
-    bool timer_running_ = false;
-    Glib::SignalTimeout timer_ = Glib::signal_timeout();
+    std::atomic<bool> timer_running_{false};
 
     struct file_events
     {

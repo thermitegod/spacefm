@@ -492,22 +492,34 @@ vfs::dir::notify_file_change() noexcept
 {
     static constexpr std::chrono::milliseconds debounce{500};
 
-    if (!timer_running_)
+    if (timer_running_.exchange(true))
     {
-        timer_running_ = true;
-
-        timer_.connect_once(
-            [this]()
-            {
-                update_deleted_files();
-                update_changed_files();
-                update_created_files();
-
-                timer_running_ = false;
-            },
-            static_cast<std::uint32_t>(debounce.count()),
-            Glib::PRIORITY_LOW);
+        return;
     }
+
+    Glib::signal_timeout().connect_once(
+        [weak = weak_from_this()]()
+        {
+            const auto self = weak.lock();
+            if (!self)
+            {
+                return;
+            }
+
+            self->timer_running_ = false;
+
+            if (self->load_running_)
+            {
+                self->notify_file_change();
+                return;
+            }
+
+            self->update_deleted_files();
+            self->update_changed_files();
+            self->update_created_files();
+        },
+        static_cast<std::uint32_t>(debounce.count()),
+        Glib::PRIORITY_LOW);
 }
 
 void
