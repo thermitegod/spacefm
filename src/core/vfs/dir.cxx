@@ -282,7 +282,15 @@ vfs::dir::refresh() noexcept
         return;
     }
 
-    loader_thread_ = std::jthread([this](std::stop_token stoken) { refresh_thread(stoken); });
+    loader_thread_ = std::jthread(
+        [this, previous = std::move(loader_thread_)](std::stop_token stoken) mutable
+        {
+            if (previous.joinable())
+            {
+                previous.join();
+            }
+            refresh_thread(stoken);
+        });
     pthread_setname_np(loader_thread_.native_handle(), "loader");
 }
 
