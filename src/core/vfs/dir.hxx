@@ -58,7 +58,7 @@ class dir : public std::enable_shared_from_this<dir>
 
   public:
     [[nodiscard]] static std::shared_ptr<vfs::dir> create(const std::filesystem::path& path,
-                                                          const bool permanent = false) noexcept;
+                                                          const bool keep = false) noexcept;
 
     void load() noexcept;
 

@@ -44,7 +44,7 @@
 
 namespace
 {
-ztd::smart_cache<std::filesystem::path, vfs::dir> dir_smart_cache;
+ztd::smart_cache<std::filesystem::path, vfs::dir> dir_cache;
 }
 
 vfs::dir::dir(const std::filesystem::path& path) noexcept
@@ -92,27 +92,14 @@ vfs::dir::~dir() noexcept
 }
 
 std::shared_ptr<vfs::dir>
-vfs::dir::create(const std::filesystem::path& path, const bool permanent) noexcept
+vfs::dir::create(const std::filesystem::path& path, const bool keep) noexcept
 {
-    std::shared_ptr<vfs::dir> dir = nullptr;
-    if (dir_smart_cache.contains(path))
+    struct hack : public vfs::dir
     {
-        dir = dir_smart_cache.at(path);
-        // logger::debug<logger::vfs>("vfs::dir::dir({}) cache   {}", logger::utils::ptr(dir.get()), path);
-    }
-    else
-    {
-        struct hack : public vfs::dir
-        {
-            hack(const std::filesystem::path& path) : dir(path) {}
-        };
+        hack(const std::filesystem::path& path) : dir(path) {}
+    };
 
-        dir = dir_smart_cache.create(
-            path,
-            [&path]() { return std::make_shared<hack>(path); },
-            permanent);
-        // logger::debug<logger::vfs>("vfs::dir::dir({}) new     {}", logger::utils::ptr(dir.get()), path);
-    }
+    auto dir = dir_cache.create(path, [&path]() { return std::make_shared<hack>(path); }, keep);
     // logger::debug<logger::vfs>("vfs::dir::dir({})     {}", logger::utils::ptr(dir.get()), path);
     return dir;
 }
