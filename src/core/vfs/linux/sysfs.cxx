@@ -43,7 +43,7 @@ vfs::linux::sysfs::get_i64(const std::filesystem::path& dir, std::string_view at
     const auto buffer = get_string(dir, attribute);
     if (buffer)
     {
-        const auto result = i64::create(*buffer);
+        const auto result = i64::from_string(*buffer);
         if (result)
         {
             return result.value();
@@ -58,7 +58,7 @@ vfs::linux::sysfs::get_u64(const std::filesystem::path& dir, std::string_view at
     const auto buffer = get_string(dir, attribute);
     if (buffer)
     {
-        const auto result = u64::create(*buffer);
+        const auto result = u64::from_string(*buffer);
         if (result)
         {
             return result.value();

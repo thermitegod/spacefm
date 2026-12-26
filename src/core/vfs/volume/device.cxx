@@ -235,7 +235,7 @@ vfs::device::device_get_info() noexcept
         const auto prop_id_cdrom = udevice.get_property("ID_CDROM");
         if (prop_id_cdrom)
         {
-            is_cd = i32::create(prop_id_cdrom.value()).value_or(0) != 0;
+            is_cd = i32::from_string(prop_id_cdrom.value()).value_or(0) != 0;
         }
         else
         {
@@ -258,7 +258,7 @@ vfs::device::device_get_info() noexcept
             const auto prop_id_cdrom_media = udevice.get_property("ID_CDROM_MEDIA");
             if (prop_id_cdrom_media)
             {
-                media_available = i32::create(prop_id_cdrom_media.value()).value_or(0) == 1;
+                media_available = i32::from_string(prop_id_cdrom_media.value()).value_or(0) == 1;
             }
         }
     }
@@ -267,7 +267,7 @@ vfs::device::device_get_info() noexcept
         const auto prop_id_cdrom_media = udevice.get_property("ID_CDROM_MEDIA");
         if (prop_id_cdrom_media)
         {
-            media_available = i32::create(prop_id_cdrom_media.value()).value_or(0) == 1;
+            media_available = i32::from_string(prop_id_cdrom_media.value()).value_or(0) == 1;
         }
         else
         {
@@ -330,7 +330,7 @@ vfs::device::device_get_info() noexcept
     const auto prop_id_drive_ejectable = udevice.get_property("ID_DRIVE_EJECTABLE");
     if (prop_id_drive_ejectable)
     {
-        drive_is_ejectable = i32::create(prop_id_drive_ejectable.value()).value_or(0) != 0;
+        drive_is_ejectable = i32::from_string(prop_id_drive_ejectable.value()).value_or(0) != 0;
     }
     else
     {
@@ -347,7 +347,7 @@ vfs::device::device_get_info() noexcept
     const auto prop_id_cdrom = udevice.get_property("ID_CDROM");
     if (prop_id_cdrom)
     {
-        is_optical_disc_ = i32::create(prop_id_cdrom.value()).value_or(0) != 0;
+        is_optical_disc_ = i32::from_string(prop_id_cdrom.value()).value_or(0) != 0;
     }
 
     return true;
