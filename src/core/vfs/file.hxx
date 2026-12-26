@@ -143,7 +143,7 @@ class file
 
       private:
         mutable std::mutex mutex_;
-        mutable std::flat_map<vfs::thumbnail::thumbnail_size, Glib::RefPtr<Gdk::Texture>> entries_;
+        std::flat_map<vfs::thumbnail::thumbnail_size, Glib::RefPtr<Gdk::Texture>> entries_;
     };
     thumbnail_data thumbnail_;
 
