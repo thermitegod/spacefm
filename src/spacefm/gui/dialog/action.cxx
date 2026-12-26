@@ -64,7 +64,7 @@ gui::dialog::action::action(Gtk::ApplicationWindow& parent, std::string_view tit
     scrolled_window_.set_child(columnview_);
 
     const auto total_size =
-        std::format("Total Size: {}", ztd::format_filesize(total_size_, ztd::base::iec));
+        std::format("Total Size: {}", ztd::format_filesize(total_size_, ztd::unit_system::iec));
     total_size_label_ = Gtk::Label(total_size);
     box_.append(total_size_label_);
 
@@ -139,7 +139,7 @@ gui::dialog::action::liststore_add_item(std::string_view name, const std::uint64
                                         const bool is_dir)
 {
     liststore_->append(
-        ModelColumns::create(name, ztd::format_filesize(size, ztd::base::iec), is_dir));
+        ModelColumns::create(name, ztd::format_filesize(size, ztd::unit_system::iec), is_dir));
 }
 
 void

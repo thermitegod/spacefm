@@ -156,8 +156,8 @@ gui::task_view::ModelColumns::update(const vfs::task_info& info, const vfs::task
         }
         if (progress->bytes_total > 0)
         {
-            new_done = ztd::format_filesize(progress->bytes_done, ztd::base::iec);
-            new_total = ztd::format_filesize(progress->bytes_total, ztd::base::iec);
+            new_done = ztd::format_filesize(progress->bytes_done, ztd::unit_system::iec);
+            new_total = ztd::format_filesize(progress->bytes_total, ztd::unit_system::iec);
             new_size = std::format("{} / {}", new_done, new_total);
         }
         if (!new_scanning)
@@ -200,7 +200,7 @@ gui::task_view::ModelColumns::update(const vfs::task_info& info, const vfs::task
             new_speed = use_bytes
                             ? std::format("{}/s",
                                           ztd::format_filesize(static_cast<std::uint64_t>(rate),
-                                                               ztd::base::iec))
+                                                               ztd::unit_system::iec))
                             : std::format("{:.1f} items/s", rate);
         }
 
