@@ -84,10 +84,11 @@ passwd_name(const std::uint32_t uid) noexcept
     }
 
     const auto pw = ztd::passwd::create(uid);
+    auto name = pw ? std::string(pw->name()) : std::format("{}", uid);
 
-    std::lock_guard lock(passwd_cache_mutex);
-    const auto [it, _] = passwd_cache.try_emplace(uid, std::move(std::string(pw->name())));
     // logger::trace<logger::vfs>("passwd({})  new     {}", uid, it->second);
+    std::scoped_lock lock(passwd_cache_mutex);
+    const auto [it, _] = passwd_cache.try_emplace(uid, std::move(name));
     return it->second;
 }
 
@@ -105,10 +106,11 @@ group_name(const std::uint32_t gid) noexcept
     }
 
     const auto gr = ztd::group::create(gid);
+    auto name = gr ? std::string(gr->name()) : std::format("{}", gid);
 
-    std::lock_guard lock(group_cache_mutex);
-    const auto [it, _] = group_cache.try_emplace(gid, std::move(std::string(gr->name())));
     // logger::trace<logger::vfs>("group({})  new     {}", gid, it->second);
+    std::scoped_lock lock(group_cache_mutex);
+    const auto [it, _] = group_cache.try_emplace(gid, std::move(name));
     return it->second;
 }
 
