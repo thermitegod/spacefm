@@ -47,10 +47,9 @@ vfs::utils::stream_error() noexcept
 std::expected<std::uint64_t, std::error_code>
 vfs::utils::mount_id(const std::filesystem::path& path, const symlink_mode mode) noexcept
 {
-    const auto stat =
-        ztd::statx::create(path,
-                           mode == symlink_mode::follow ? ztd::statx::symlink::follow
-                                                        : ztd::statx::symlink::no_follow);
+    const auto stat = ztd::statx::create(
+        path,
+        mode == symlink_mode::follow ? ztd::symlink_mode::follow : ztd::symlink_mode::no_follow);
     if (!stat)
     {
         return std::unexpected(stat.error());

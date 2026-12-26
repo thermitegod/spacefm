@@ -99,7 +99,7 @@ group_name(const std::uint32_t gid) noexcept
 std::shared_ptr<vfs::file>
 vfs::file::create(const std::filesystem::path& path) noexcept
 {
-    auto stat = ztd::statx::create(path, ztd::statx::symlink::no_follow);
+    auto stat = ztd::statx::create(path, ztd::symlink_mode::no_follow);
     if (!stat)
     {
         logger::error<logger::vfs>("vfs::file::create({}) {}", path, stat.error().message());
@@ -145,7 +145,7 @@ vfs::file::~file() noexcept
 bool
 vfs::file::update() noexcept
 {
-    auto stat = ztd::statx::create(path_, ztd::statx::symlink::no_follow);
+    auto stat = ztd::statx::create(path_, ztd::symlink_mode::no_follow);
     if (!stat)
     {
         mime_type_ = vfs::mime_type::create_from_type(vfs::mime_type::unknown);
