@@ -547,7 +547,9 @@ vfs::dir::update_created_files() noexcept
         for (const auto& filename : created)
         {
             const auto path = path_ / filename;
-            if (!std::filesystem::exists(path))
+
+            std::error_code ec;
+            if (!std::filesystem::exists(std::filesystem::symlink_status(path, ec)))
             {
                 continue;
             }
